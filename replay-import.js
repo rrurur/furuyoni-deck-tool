@@ -197,7 +197,6 @@ export function extractReplayFormData(data, tarotData){
 // timeline viewer can decode it without a second replay format.
 const COMPACT_CARD_FIELDS=["ID","OwnerId","Zone","CardTextId","Type","MainType","SubType","Status","Charge"];
 const COMPACT_TOKEN_ZONE_IDS=new Set([1001,1002,1005,1006,1007,1008,1009,1010]);
-const COMPACT_CARD_ZONE_TYPES=new Set([257,258,259,260,261,262,263,264]);
 const COMPACT_ACTION_PAYLOAD_FIELDS={
   1:["CardIds"],2:["OriginZoneId","TargetZoneId","TokenType","MoveCount"],
   5:["Type"],11:["PhaseType","Turn"],12:["AttributeType","Value"],
@@ -230,7 +229,7 @@ export function compactReplyData(data){
   if(init.AllCardsData&&typeof init.AllCardsData==="object")compactInit.AllCardsData=init.AllCardsData;
   compactInit.PlayersData=(Array.isArray(init.PlayersData)?init.PlayersData:[]).filter(p=>p&&typeof p==="object").map(p=>compactPickFields(p,["ID","CharaIds"]));
   compactInit.TokenZones=(Array.isArray(init.TokenZones)?init.TokenZones:[]).filter(z=>z&&COMPACT_TOKEN_ZONE_IDS.has(Number(z.ID))).map(z=>({ID:z.ID,Tokens:compactPickFields(z.Tokens,["1","3",1,3])}));
-  compactInit.CardZones=(Array.isArray(init.CardZones)?init.CardZones:[]).filter(z=>z&&COMPACT_CARD_ZONE_TYPES.has(Number(z.Type))).map(z=>compactPickFields(z,["ID","PlayerId","Type"]));
+  compactInit.CardZones=(Array.isArray(init.CardZones)?init.CardZones:[]).filter(z=>z&&typeof z==="object").map(z=>compactPickFields(z,["ID","PlayerId","Type"]));
   out.InitData=compactInit;
   out.Records=data.Records.map((record,index)=>{
     if(!record||typeof record!=="object")throw new Error("リプレイ記録 "+index+" が不正です。");
