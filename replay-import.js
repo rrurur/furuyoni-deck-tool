@@ -224,11 +224,11 @@ function compactReplyGameState(gameState){
 export function compactReplyData(data){
   if(!data||!Array.isArray(data.Records)||!data.InitData)throw new Error("軽量化できる .reply 形式ではありません。");
   const out=compactPickFields(data,["Result","LocalPlayerId","PlayersMeta","CharaIds","OpponentCharaIds","Time","Version","IsDraw","IsInterrupted"]);
-  out.ReplayCompactVersion=1;
+  out.ReplayCompactVersion=2;
   const init=data.InitData||{},compactInit={};
   if(init.AllCardsData&&typeof init.AllCardsData==="object")compactInit.AllCardsData=init.AllCardsData;
   compactInit.PlayersData=(Array.isArray(init.PlayersData)?init.PlayersData:[]).filter(p=>p&&typeof p==="object").map(p=>compactPickFields(p,["ID","CharaIds"]));
-  compactInit.TokenZones=(Array.isArray(init.TokenZones)?init.TokenZones:[]).filter(z=>z&&COMPACT_TOKEN_ZONE_IDS.has(Number(z.ID))).map(z=>({ID:z.ID,Tokens:compactPickFields(z.Tokens,["1","3",1,3])}));
+  compactInit.TokenZones=(Array.isArray(init.TokenZones)?init.TokenZones:[]).filter(z=>z&&typeof z==="object").map(z=>compactPickFields(z,["ID","PlayerId","Type","Tokens"]));
   compactInit.CardZones=(Array.isArray(init.CardZones)?init.CardZones:[]).filter(z=>z&&typeof z==="object").map(z=>compactPickFields(z,["ID","PlayerId","Type"]));
   out.InitData=compactInit;
   out.Records=data.Records.map((record,index)=>{
