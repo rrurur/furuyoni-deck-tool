@@ -191,3 +191,90 @@ export function extractReplayFormData(data, tarotData){
     resultKind:resultKind(data)
   };
 }
+
+
+// Replay-only MessagePack subset. Keep the native .reply shape so the existing
+// timeline viewer can decode it without a second replay format.
+const COMPACT_CARD_FIELDS=["ID","OwnerId","Zone","CardTextId","Type","MainType","SubType","Status","Charge"];
+const COMPACT_TOKEN_ZONE_IDS=new Set([1001,1002,1005,1006,1007,1008,1009,1010]);
+const COMPACT_CARD_ZONE_TYPES=new Set([257,258,259,260,261,262,263,264]);
+const COMPACT_ACTION_PAYLOAD_FIELDS={
+  1:["CardIds"],2:["OriginZoneId","TargetZoneId","TokenType","MoveCount"],
+  5:["Type"],11:["PhaseType","Turn"],12:["AttributeType","Value"],
+  200:["AttackId","OwnerId","SourceCardId"],202:["AttackId"],205:["CardId","UserId"],
+  300:["SourceCardId","OwnerId","AuraDamage","LifeDamage","Distance"],301:["DamageChoose"],303:["Choose"]
+};
+function compactPickFields(source,fields){
+  if(!source||typeof source!=="object")return{};
+  const out={};for(const key of fields)if(Object.prototype.hasOwnProperty.call(source,key))out[key]=source[key];return out;
+}
+function compactReplyAction(action){
+  const out=compactPickFields(action,["PlayerId","ActionType","ActionReason","Group","Payload"]);
+  const allowed=COMPACT_ACTION_PAYLOAD_FIELDS[Number(action?.ActionType)],payload=action?.Payload;
+  if(allowed&&Array.isArray(payload)&&payload.length>=2&&payload[1]&&typeof payload[1]==="object"&&!Array.isArray(payload[1])){
+    out.Payload=[payload[0],compactPickFields(payload[1],allowed),...payload.slice(2)];
+  }
+  return out;
+}
+function compactReplyGameState(gameState){
+  const out={};
+  if(gameState?.BoardStatus&&typeof gameState.BoardStatus==="object")out.BoardStatus=compactPickFields(gameState.BoardStatus,["RealDistance","Dust","Turn","TurnPlayer"]);
+  if(Array.isArray(gameState?.CardsStatus))out.CardsStatus=gameState.CardsStatus.filter(card=>card&&typeof card==="object").map(card=>compactPickFields(card,COMPACT_CARD_FIELDS));
+  return out;
+}
+export function compactReplyData(data){
+  if(!data||!Array.isArray(data.Records)||!data.InitData)throw new Error("軽量化できる .reply 形式ではありません。");
+  const out=compactPickFields(data,["Result","LocalPlayerId","PlayersMeta","CharaIds","OpponentCharaIds","Time","Version","IsDraw","IsInterrupted"]);
+  out.ReplayCompactVersion=1;
+  const init=data.InitData||{},compactInit={};
+  if(init.AllCardsData&&typeof init.AllCardsData==="object")compactInit.AllCardsData=init.AllCardsData;
+  compactInit.PlayersData=(Array.isArray(init.PlayersData)?init.PlayersData:[]).filter(p=>p&&typeof p==="object").map(p=>compactPickFields(p,["ID","CharaIds"]));
+  compactInit.TokenZones=(Array.isArray(init.TokenZones)?init.TokenZones:[]).filter(z=>z&&COMPACT_TOKEN_ZONE_IDS.has(Number(z.ID))).map(z=>({ID:z.ID,Tokens:compactPickFields(z.Tokens,["1","3",1,3])}));
+  compactInit.CardZones=(Array.isArray(init.CardZones)?init.CardZones:[]).filter(z=>z&&COMPACT_CARD_ZONE_TYPES.has(Number(z.Type))).map(z=>compactPickFields(z,["ID","PlayerId","Type"]));
+  out.InitData=compactInit;
+  out.Records=data.Records.map((record,index)=>{
+    if(!record||typeof record!=="object")throw new Error("リプレイ記録 "+index+" が不正です。");
+    const compact={};
+    if(Object.prototype.hasOwnProperty.call(record,"Index"))compact.Index=record.Index;
+    if(record.Action&&typeof record.Action==="object")compact.Action=compactReplyAction(record.Action);
+    if(record.GameState&&typeof record.GameState==="object")compact.GameState=compactReplyGameState(record.GameState);
+    return compact;
+  });
+  return out;
+}
+class MsgpackWriter{
+  constructor(){this.parts=[];this.length=0;}
+  raw(bytes){const view=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);this.parts.push(view);this.length+=view.length;}
+  byte(value){this.raw(Uint8Array.of(value&255));}
+  uint16(value){const b=new Uint8Array(2);new DataView(b.buffer).setUint16(0,value,false);this.raw(b);}
+  uint32(value){const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,value,false);this.raw(b);}
+  int8(value){const b=new Uint8Array(1);new DataView(b.buffer).setInt8(0,value);this.raw(b);}
+  int16(value){const b=new Uint8Array(2);new DataView(b.buffer).setInt16(0,value,false);this.raw(b);}
+  int32(value){const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,value,false);this.raw(b);}
+  uint64(value){const b=new Uint8Array(8);new DataView(b.buffer).setBigUint64(0,BigInt(value),false);this.raw(b);}
+  int64(value){const b=new Uint8Array(8);new DataView(b.buffer).setBigInt64(0,BigInt(value),false);this.raw(b);}
+  float64(value){const b=new Uint8Array(8);new DataView(b.buffer).setFloat64(0,value,false);this.raw(b);}
+  string(value){const bytes=new TextEncoder().encode(value),n=bytes.length;if(n<=31)this.byte(0xa0|n);else if(n<=255){this.byte(0xd9);this.byte(n);}else if(n<=65535){this.byte(0xda);this.uint16(n);}else{this.byte(0xdb);this.uint32(n);}this.raw(bytes);}
+  arrayHeader(n){if(n<=15)this.byte(0x90|n);else if(n<=65535){this.byte(0xdc);this.uint16(n);}else{this.byte(0xdd);this.uint32(n);}}
+  mapHeader(n){if(n<=15)this.byte(0x80|n);else if(n<=65535){this.byte(0xde);this.uint16(n);}else{this.byte(0xdf);this.uint32(n);}}
+  write(value){
+    if(value===null||value===undefined){this.byte(0xc0);return;}if(value===false){this.byte(0xc2);return;}if(value===true){this.byte(0xc3);return;}
+    if(typeof value==="number"){
+      if(Number.isSafeInteger(value)){
+        if(value>=0){if(value<=0x7f)this.byte(value);else if(value<=0xff){this.byte(0xcc);this.byte(value);}else if(value<=0xffff){this.byte(0xcd);this.uint16(value);}else if(value<=0xffffffff){this.byte(0xce);this.uint32(value);}else{this.byte(0xcf);this.uint64(value);}}
+        else{if(value>=-32)this.byte(value);else if(value>=-128){this.byte(0xd0);this.int8(value);}else if(value>=-32768){this.byte(0xd1);this.int16(value);}else if(value>=-2147483648){this.byte(0xd2);this.int32(value);}else{this.byte(0xd3);this.int64(value);}}
+      }else{this.byte(0xcb);this.float64(value);}return;
+    }
+    if(typeof value==="string"){this.string(value);return;}
+    if(typeof value==="bigint"){if(value>=0n){this.byte(0xcf);const b=new Uint8Array(8);new DataView(b.buffer).setBigUint64(0,value,false);this.raw(b);}else{this.byte(0xd3);const b=new Uint8Array(8);new DataView(b.buffer).setBigInt64(0,value,false);this.raw(b);}return;}
+    if(value instanceof ArrayBuffer){this.write(new Uint8Array(value));return;}
+    if(ArrayBuffer.isView(value)){const bytes=new Uint8Array(value.buffer,value.byteOffset,value.byteLength),n=bytes.length;if(n<=255){this.byte(0xc4);this.byte(n);}else if(n<=65535){this.byte(0xc5);this.uint16(n);}else{this.byte(0xc6);this.uint32(n);}this.raw(bytes);return;}
+    if(Array.isArray(value)){this.arrayHeader(value.length);for(const item of value)this.write(item);return;}
+    if(typeof value==="object"){const entries=Object.entries(value).filter(([,v])=>v!==undefined);this.mapHeader(entries.length);for(const [key,item] of entries){this.string(key);this.write(item);}return;}
+    throw new Error("MessagePackに変換できない値が含まれています。");
+  }
+  finish(){const out=new Uint8Array(this.length);let offset=0;for(const part of this.parts){out.set(part,offset);offset+=part.length;}return out;}
+}
+export function encodeCompactReplyData(data){const writer=new MsgpackWriter();writer.write(compactReplyData(data));return writer.finish();}
+export function compactReplyBytes(buffer){return encodeCompactReplyData(decodeReply(buffer));}
+
