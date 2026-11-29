@@ -37,7 +37,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
 import { firebaseConfig, appCheckConfig } from "./firebaseConfig.js";
-import { decodeReply, extractReplayFormData } from "./replay-import.js";
+import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js";
 import {
   encodeReplayForStorage,
   decodeStoredReplayBytes,
@@ -244,6 +244,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
 const REPLAY_MAX_BYTES = 12 * 1024 * 1024;
+const REPLAY_SOURCE_MAX_BYTES = 32 * 1024 * 1024;
 const REPLAY_FIRESTORE_CHUNK_BYTES = 700 * 1024;
 const REPLAY_GZIP_ENABLED = new URLSearchParams(location.search).get("replayGzip") !== "0";
 const REPLAY_GZIP_MIGRATE_MODE = new URLSearchParams(location.search).get("replayGzipMigrate") === "1";
@@ -330,6 +331,7 @@ let hoverSnapshot = null;  // ホバー前の左デッキ状態退避
 let handlePrompted = false;
 let pendingReplaySelectionMeta = null;
 let pendingReplayTimeMs = null;
+let pendingReplayPrepared = null;
 const replaySelectionCache = new Map();
 
 /* ---------------- DOM ---------------- */
@@ -549,6 +551,7 @@ function clearReplaySelection(){
   if (elReplaySelectionHint) elReplaySelectionHint.textContent = "";
   pendingReplaySelectionMeta = null;
   pendingReplayTimeMs = null;
+  pendingReplayPrepared = null;
 }
 function replayTimestampMs(data){
   const seconds=Number(data?.Time);
@@ -556,12 +559,37 @@ function replayTimestampMs(data){
   const ms=Math.trunc(seconds*1000);
   return Number.isFinite(ms) && ms>0 ? ms : null;
 }
+function formatReplayBytes(value){
+  const n=Math.max(0,Number(value)||0);
+  if(n>=1024*1024)return `${(n/(1024*1024)).toFixed(2)}MB`;
+  if(n>=1024)return `${(n/1024).toFixed(1)}KB`;
+  return `${n}B`;
+}
+async function prepareReplayFile(file,needData=false){
+  validateReplayFile(file);
+  if(pendingReplayPrepared?.file===file){
+    if(!needData || pendingReplayPrepared.data)return pendingReplayPrepared;
+    const source=new Uint8Array(await file.arrayBuffer());
+    pendingReplayPrepared.data=decodeReply(source);
+    return pendingReplayPrepared;
+  }
+  const source=new Uint8Array(await file.arrayBuffer());
+  const data=decodeReply(source);
+  const compactBytes=encodeCompactReplyData(data);
+  if(compactBytes.length>=REPLAY_MAX_BYTES)throw new Error("軽量化後のリプレイが12MB以上のため投稿できません。");
+  const encoded=await encodeReplayForStorage(compactBytes);
+  if(encoded.bytes.length>=REPLAY_MAX_BYTES)throw new Error("圧縮後のリプレイが12MB以上のため投稿できません。");
+  const prepared={file,data:needData?data:null,originalSize:source.length,compactBytes,encoded};
+  if(elReplayFile?.files?.[0]===file)pendingReplayPrepared=prepared;
+  return prepared;
+}
 function historyTimeMs(play){
   return Number(play?.replayTimeMs)>0 ? Number(play.replayTimeMs) : (Number(play?.createdAtMs)||0);
 }
 async function openSelectedReplayPreview(){
   const file=validateReplayFile(elReplayFile?.files?.[0]||null);
   if(!file) return;
+  const prepared=await prepareReplayFile(file);
 
   const targetOrigin=new URL(TIMELINE_REPLAY_BASE).origin;
   let popup=null;
@@ -595,7 +623,7 @@ async function openSelectedReplayPreview(){
   }
 
   try{
-    buffer=await file.arrayBuffer();
+    buffer=prepared.compactBytes.slice().buffer;
     send();
   }catch(error){
     cleanup();
@@ -624,29 +652,31 @@ function validateReplayFile(file){
   if (!file) return null;
   if (!String(file.name || "").toLowerCase().endsWith(".reply")) throw new Error("リプレイは .reply ファイルを選択してください。");
   if (!file.size || file.size <= 0) throw new Error("空のリプレイファイルは添付できません。");
-  if (file.size >= REPLAY_MAX_BYTES) throw new Error("リプレイファイルが12MB以上のため添付できません。");
+  if (file.size > REPLAY_SOURCE_MAX_BYTES) throw new Error("元のリプレイファイルが32MBを超えているため添付できません。");
   return file;
 }
 async function uploadReplayForDeck(deckId, file){
   validateReplayFile(file);
   const u=auth.currentUser;
   if(!isCloudUser(u)) throw new Error("リプレイの公開にはGoogleログインが必要です。");
-  const raw=new Uint8Array(await file.arrayBuffer());
-  const encoded=await encodeReplayForStorage(raw);
+  const prepared=await prepareReplayFile(file);
+  const encoded=prepared.encoded;
   const path=`replays/${u.uid}/${deckId}.reply`;
   await uploadBytes(storageRef(storage,path),encoded.bytes,{
     contentType:encoded.contentType,
     customMetadata:{
       originalName:String(file.name||"replay.reply"),
       replayVersion:String(encoded.version),
-      originalSize:String(raw.length)
+      originalSize:String(prepared.originalSize),
+      compactSize:String(prepared.compactBytes.length)
     }
   });
   return {
     replayStorage:"storage",
     replayPath:path,
     replayName:String(file.name||"replay.reply"),
-    replaySize:raw.length,
+    replaySize:prepared.compactBytes.length,
+    replayOriginalSize:prepared.originalSize,
     replayContentType:encoded.contentType,
     replayVersion:encoded.version,
     replayChunkCount:0
@@ -656,7 +686,8 @@ async function uploadReplayToFirestoreLegacy(deckId,file){
   validateReplayFile(file);
   const u=auth.currentUser;
   if(!isCloudUser(u)) throw new Error("リプレイの公開にはGoogleログインが必要です。");
-  const bytes=new Uint8Array(await file.arrayBuffer());
+  const prepared=await prepareReplayFile(file);
+  const bytes=prepared.compactBytes;
   const count=Math.ceil(bytes.length/REPLAY_FIRESTORE_CHUNK_BYTES);
   for(let i=0;i<count;i++){
     const start=i*REPLAY_FIRESTORE_CHUNK_BYTES;
@@ -672,6 +703,7 @@ async function uploadReplayToFirestoreLegacy(deckId,file){
     replayPath:"",
     replayName:String(file.name||"replay.reply"),
     replaySize:bytes.length,
+    replayOriginalSize:prepared.originalSize,
     replayContentType:"application/octet-stream",
     replayVersion:1,
     replayChunkCount:count
@@ -719,8 +751,8 @@ async function uploadReplayToFirestore(deckId,file){
   validateReplayFile(file);
   const u=auth.currentUser;
   if(!isCloudUser(u)) throw new Error("リプレイの公開にはGoogleログインが必要です。");
-  const raw=new Uint8Array(await file.arrayBuffer());
-  const encoded=await encodeReplayForStorage(raw);
+  const prepared=await prepareReplayFile(file);
+  const encoded=prepared.encoded;
   // Always write a new replay to its own prefixed chunk set before switching metadata.
   // This keeps the old replay intact even when gzip is unavailable or not beneficial.
   const prefix=makeReplayChunkPrefix();
@@ -729,7 +761,8 @@ async function uploadReplayToFirestore(deckId,file){
     replayStorage:`firestore-gzip:${prefix}`,
     replayPath:"",
     replayName:String(file.name||"replay.reply"),
-    replaySize:raw.length,
+    replaySize:prepared.compactBytes.length,
+    replayOriginalSize:prepared.originalSize,
     replayContentType:encoded.contentType,
     replayVersion:encoded.version,
     replayChunkCount:count
@@ -1126,15 +1159,18 @@ function tarotsFromNames(names){
 async function applySelectedReplay(){
   const file = validateReplayFile(elReplayFile?.files?.[0] || null);
   if (!file) return;
-  const data = decodeReply(await file.arrayBuffer());
+  const prepared = await prepareReplayFile(file,true);
+  const data = prepared.data;
   const imported = extractReplayFormData(data, tarotData);
   pendingReplaySelectionMeta = replaySelectionMeta(imported);
   pendingReplayTimeMs = replayTimestampMs(data);
   if (elReplaySelectionHint) {
-    elReplaySelectionHint.textContent = pendingReplayTimeMs
-      ? `リプレイ時刻 ${fmtDateTime(pendingReplayTimeMs)} / 「保存」で履歴に追加`
-      : "「保存」で履歴に追加";
+    const reduction=Math.max(0,Math.round((1-prepared.encoded.bytes.length/prepared.originalSize)*100));
+    const timeText=pendingReplayTimeMs ? `リプレイ時刻 ${fmtDateTime(pendingReplayTimeMs)}` : "";
+    const sizeText=`軽量化 ${formatReplayBytes(prepared.originalSize)} → ${formatReplayBytes(prepared.encoded.bytes.length)}（${reduction}%削減）`;
+    elReplaySelectionHint.textContent=[timeText,sizeText,"「保存」で履歴に追加"].filter(Boolean).join(" / ");
   }
+  prepared.data=null;
   mySelected = tarotsFromNames(imported.myTarotNames);
   oppSelected = tarotsFromNames(imported.oppTarotNames);
   fillSlotsFromPaths(deckSlots, imported.myDeckPaths);
