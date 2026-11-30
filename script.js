@@ -688,7 +688,6 @@ async function uploadReplayForDeck(deckId, file){
     replayPath:path,
     replayName:String(file.name||"replay.reply"),
     replaySize:prepared.compactBytes.length,
-    replayOriginalSize:prepared.originalSize,
     replayContentType:encoded.contentType,
     replayVersion:encoded.version,
     replayChunkCount:0
@@ -715,7 +714,6 @@ async function uploadReplayToFirestoreLegacy(deckId,file){
     replayPath:"",
     replayName:String(file.name||"replay.reply"),
     replaySize:bytes.length,
-    replayOriginalSize:prepared.originalSize,
     replayContentType:"application/octet-stream",
     replayVersion:1,
     replayChunkCount:count
@@ -774,7 +772,6 @@ async function uploadReplayToFirestore(deckId,file){
     replayPath:"",
     replayName:String(file.name||"replay.reply"),
     replaySize:prepared.compactBytes.length,
-    replayOriginalSize:prepared.originalSize,
     replayContentType:encoded.contentType,
     replayVersion:encoded.version,
     replayChunkCount:count
