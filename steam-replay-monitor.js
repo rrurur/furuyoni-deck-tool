@@ -139,7 +139,25 @@ export function createSteamReplayMonitor({button,getUid,save,afterSave,report=co
     try{
       const old=config;
       // Directory picker and permission requests must be initiated by the user's click.
-      const handle=old?.handle||await window.showDirectoryPicker({mode:"read"});
+      let handle=old?.handle;
+      if(!handle){
+        try{
+          handle=await window.showDirectoryPicker({mode:"read",startIn:"documents"});
+        }catch(error){
+          if(["AbortError","SecurityError","NotAllowedError"].includes(error?.name)){
+            if(confirm("Steamのフォルダが選択できない場合は、Windows用の連携BATを使ってドキュメント内の FuruyoniReplayInbox を選択してください。\n連携BATをダウンロードしますか？")){
+              const link=document.createElement("a");
+              link.href=new URL("./tools/Furuyoni_SteamReplayBridge.bat",window.location.href).href;
+              link.download="Furuyoni_SteamReplayBridge.bat";
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+            }
+            return;
+          }
+          throw error;
+        }
+      }
       if(await handle.requestPermission({mode:"read"})!=="granted")return;
       if(uid!==id||getUid()!==id)return;
       const state=old||{handle,startedAt:Date.now(),done:{},enabled:true};
