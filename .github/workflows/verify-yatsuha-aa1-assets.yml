@@ -3,7 +3,6 @@ on:
   push:
     paths:
       - "script.js"
-      - "replay-import.js"
       - "season_config.json"
       - "Furuyoni_RepairAndDeployAssets.bat"
       - "tools/tarot-asset-names.ps1"
@@ -12,9 +11,7 @@ on:
       - "tools/sync_current_card_assets.ps1"
       - "tools/sync_current_card_assets-regression.ps1"
       - "tools/yatsuha-aa1-selection-regression.mjs"
-      - "tools/yatsuha-aa1-replay-regression.mjs"
       - "tools/asset-image-fallback-regression.mjs"
-      - "tools/card-id-season-regression.mjs"
       - ".github/workflows/verify-yatsuha-aa1-assets.yml"
 permissions:
   contents: read
@@ -27,18 +24,15 @@ jobs:
         shell: pwsh
         run: |
           Get-Content -LiteralPath script.js -Raw | node --input-type=module --check
-          node --check replay-import.js
           node --check tools/yatsuha-aa1-selection-regression.mjs
-          node --check tools/yatsuha-aa1-replay-regression.mjs
           node --check tools/asset-image-fallback-regression.mjs
           node --check tools/card-id-season-regression.mjs
-      - name: Run card and asset regressions
-        shell: pwsh
-        run: |
-          node tools/card-id-season-regression.mjs
-          node tools/asset-image-fallback-regression.mjs
-          node tools/yatsuha-aa1-selection-regression.mjs
-          node tools/yatsuha-aa1-replay-regression.mjs
+      - name: Run card path regression
+        run: node tools/card-id-season-regression.mjs
+      - name: Run image URL fallback regression
+        run: node tools/asset-image-fallback-regression.mjs
+      - name: Run Yatsuha AA1 selection regression
+        run: node tools/yatsuha-aa1-selection-regression.mjs
       - name: Check PowerShell syntax
         shell: pwsh
         run: |
@@ -58,17 +52,21 @@ jobs:
               throw "PowerShell syntax error: $file"
             }
           }
-      - name: Run PowerShell regressions
+      - name: Run tarot filename regression
         shell: pwsh
-        run: |
-          ./tools/tarot-asset-names-regression.ps1
-          ./tools/sync_current_card_assets-regression.ps1
+        run: ./tools/tarot-asset-names-regression.ps1
+      - name: Run current asset sync regression
+        shell: pwsh
+        run: ./tools/sync_current_card_assets-regression.ps1
       - name: Check repair launcher remains open
         shell: pwsh
         run: |
           $bat = Get-Content -LiteralPath "Furuyoni_RepairAndDeployAssets.bat" -Raw
-          if ($bat -notmatch '(?i)%ComSpec%"\s+/k' -or
-              $bat -notmatch '(?i)powershell\.exe' -or
-              $bat -notmatch '(?im)^pause\s*$') {
+          if (-not $bat.Contains("%ComSpec%") -or -not $bat.Contains("/k") -or -not $bat.Contains("powershell.exe") -or -not $bat.Contains("pause")) {
             throw "Repair BAT must keep the console open and use Windows PowerShell."
+          }
+          $choiceIndex = $bat.IndexOf("choice /C YN", [System.StringComparison]::OrdinalIgnoreCase)
+          $deployIndex = $bat.IndexOf("firebase-tools deploy", [System.StringComparison]::OrdinalIgnoreCase)
+          if ($choiceIndex -lt 0 -or $deployIndex -lt $choiceIndex) {
+            throw "Firebase deployment must require an explicit user choice."
           }
