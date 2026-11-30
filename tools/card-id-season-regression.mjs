@@ -46,7 +46,7 @@ const context = {
   cardPathById: currentPaths,
   normalizeSeason(value) {
     const season = typeof value === "string" ? value.trim() : "";
-    return season || this.LEGACY_SEASON;
+    return season || "10-2";
   }
 };
 vm.runInNewContext(functionSource, context);
