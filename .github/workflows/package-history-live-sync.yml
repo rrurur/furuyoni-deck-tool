@@ -1,0 +1,22 @@
+name: Package Furuyoni deck tool update
+on:
+  push:
+    paths:
+      - ".github/workflows/package-history-live-sync.yml"
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build update ZIP
+        run: |
+          mkdir -p dist
+          zip -j "dist/furuyoni-deck-tool_history-live-sync_20261130.zip" script.js season_config.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: furuyoni-deck-tool-history-live-sync-20261130
+          path: dist/furuyoni-deck-tool_history-live-sync_20261130.zip
+          if-no-files-found: error
+          retention-days: 7
