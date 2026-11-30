@@ -114,8 +114,7 @@ const DEFAULT_SEASON_CONFIG = Object.freeze({
     "yatsuha_aa1",
     "yurina",
     "yurina_a1",
-    "yurina_a2",
-    "yatsuha_aa1"
+    "yurina_a2"
   ],
   matchTypes: ["complete", "origin", "classic"],
   matchTypeLabels: {
