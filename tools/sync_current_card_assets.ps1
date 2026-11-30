@@ -6,6 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "tarot-asset-names.ps1")
 
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
   $RepoRoot = Split-Path -Parent $PSScriptRoot
@@ -76,14 +77,15 @@ function Get-OfficialTarotSource([string]$TargetLeaf) {
     return $direct
   }
 
-  foreach ($file in (Get-ChildItem -LiteralPath $commonsTarotsDir -File -Filter "*.png")) {
-    $mappedLeaf = $file.Name
-    if ($file.Name -match '^tarot_(\d+)_.+?(_a\d+)?\.png$') {
-      $mappedLeaf = "tarot_$($Matches[1])$($Matches[2]).png"
-    }
-    if ($mappedLeaf -ieq $TargetLeaf) {
-      return $file.FullName
-    }
+  $matches = @(
+    Get-ChildItem -LiteralPath $commonsTarotsDir -File -Filter "*.png" |
+      Where-Object { (Convert-TarotLeafName $_.Name) -ieq $TargetLeaf }
+  )
+  if ($matches.Count -gt 1) {
+    throw "公式タロットの変換先が重複しています: $TargetLeaf"
+  }
+  if ($matches.Count -eq 1) {
+    return $matches[0].FullName
   }
   return $null
 }
