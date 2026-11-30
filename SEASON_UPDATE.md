@@ -1,5 +1,12 @@
 # シーズン更新手順
 
+## 2026-11-30 Yatsuha AA replay tarot
+
+- Official replay character ID `216` represents Yatsuha AA. `replay-import.js` must resolve it to `yatsuha_aa1`, not synthesize the nonexistent `yatsuha_a2`.
+- Keep only `yatsuha_aa1` in the current `replayTarotNames` list. Base Yatsuha and Yatsuha A1 are not current replay tarots.
+- The origin-match filter excludes `_aa1` variants; the complete-match list retains the official AA tarot.
+- Regression: `node tools/yatsuha-aa1-replay-regression.mjs` verifies the imported opponent selection and allowlist.
+
 次シーズンで同様の更新を行うための作業メモです。
 
 表に表示されるシーズン名、ルール名、メガミ名、武器名は日本語表記を維持します。表に出ないフォルダ名やスクリプト名は英字でも構いません。
