@@ -23,7 +23,7 @@ jobs:
       - name: Check JavaScript syntax
         shell: pwsh
         run: |
-          node --input-type=module --check < script.js
+          Get-Content -LiteralPath script.js -Raw | node --input-type=module --check
           node --check tools/card-id-season-regression.mjs
           node --check tools/asset-image-fallback-regression.mjs
       - name: Run card ID and path regression
