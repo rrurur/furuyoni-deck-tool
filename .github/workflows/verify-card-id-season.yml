@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - ".github/workflows/verify-card-id-season.yml"
+      - "script.js"
+      - "tools/card-id-season-regression.mjs"
 permissions:
   contents: read
 jobs:
