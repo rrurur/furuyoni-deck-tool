@@ -362,7 +362,7 @@ const elAuthIdText = document.getElementById("authIdText");
 const elLoginBtn = document.getElementById("loginBtn");
 const elSaveBtn = document.getElementById("saveBtn");
 const elReplayFile = document.getElementById("replayFile");
-const elReplaySelectionHint = document.getElementById("replaySelectionHint");
+
 const elReplayPreviewBtn = document.getElementById("replayPreviewBtn");
 const elResetBtn = document.getElementById("resetBtn");
 const elRearrangeBtn = document.getElementById("rearrangeBtn");
@@ -548,7 +548,6 @@ function storedTarotIndexes(play, namesKey, indexesKey){
 function clearReplaySelection(){
   if (elReplayFile) elReplayFile.value = "";
   if (elReplayPreviewBtn) elReplayPreviewBtn.hidden = true;
-  if (elReplaySelectionHint) elReplaySelectionHint.textContent = "";
   pendingReplaySelectionMeta = null;
   pendingReplayTimeMs = null;
   pendingReplayPrepared = null;
@@ -559,12 +558,7 @@ function replayTimestampMs(data){
   const ms=Math.trunc(seconds*1000);
   return Number.isFinite(ms) && ms>0 ? ms : null;
 }
-function formatReplayBytes(value){
-  const n=Math.max(0,Number(value)||0);
-  if(n>=1024*1024)return `${(n/(1024*1024)).toFixed(2)}MB`;
-  if(n>=1024)return `${(n/1024).toFixed(1)}KB`;
-  return `${n}B`;
-}
+
 async function prepareReplayFile(file,needData=false){
   validateReplayFile(file);
   if(pendingReplayPrepared?.file===file){
@@ -1164,12 +1158,6 @@ async function applySelectedReplay(){
   const imported = extractReplayFormData(data, tarotData);
   pendingReplaySelectionMeta = replaySelectionMeta(imported);
   pendingReplayTimeMs = replayTimestampMs(data);
-  if (elReplaySelectionHint) {
-    const reduction=Math.max(0,Math.round((1-prepared.encoded.bytes.length/prepared.originalSize)*100));
-    const timeText=pendingReplayTimeMs ? `リプレイ時刻 ${fmtDateTime(pendingReplayTimeMs)}` : "";
-    const sizeText=`軽量化 ${formatReplayBytes(prepared.originalSize)} → ${formatReplayBytes(prepared.encoded.bytes.length)}（${reduction}%削減）`;
-    elReplaySelectionHint.textContent=[timeText,sizeText,"「保存」で履歴に追加"].filter(Boolean).join(" / ");
-  }
   prepared.data=null;
   mySelected = tarotsFromNames(imported.myTarotNames);
   oppSelected = tarotsFromNames(imported.oppTarotNames);
