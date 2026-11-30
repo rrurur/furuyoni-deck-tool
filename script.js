@@ -275,9 +275,12 @@ const DEFAULT_PREFS = {
   myPicksByMode: { complete: [], origin: [], classic: [] }
 };
 
-function loadLocalPrefs(){
+function accountPrefsKey(uid){
+  return uid ? `${LS_KEY}:${uid}` : LS_KEY;
+}
+function loadLocalPrefs(uid=""){
   try{
-    const raw = localStorage.getItem(LS_KEY);
+    const raw = localStorage.getItem(accountPrefsKey(uid));
     if (!raw) return structuredClone(DEFAULT_PREFS);
     const obj = JSON.parse(raw);
     return {
@@ -289,8 +292,10 @@ function loadLocalPrefs(){
     return structuredClone(DEFAULT_PREFS);
   }
 }
+let prefsAccountUid="";
+let authReady=false;
 function saveLocalPrefs(p){
-  localStorage.setItem(LS_KEY, JSON.stringify(p));
+  localStorage.setItem(accountPrefsKey(prefsAccountUid), JSON.stringify(p));
 }
 let prefs = loadLocalPrefs();
 
@@ -320,6 +325,10 @@ function makeLocalId(){
 }
 function isCloudUser(user){
   return !!(user && !user.isAnonymous);
+}
+function canModifyPlay(play,user){
+  if(!play) return false;
+  return isCloudUser(user) ? !!user.uid && play.ownerUid===user.uid : !play.ownerUid;
 }
 
 /* ---------------- 状態 ---------------- */
@@ -1201,7 +1210,8 @@ function updateAuthBar(user){
   const logged = isCloudUser(user);
 
   if (elLoginBtn){
-    elLoginBtn.style.display = logged ? "none" : "inline-flex";
+    elLoginBtn.style.display = "inline-flex";
+    elLoginBtn.textContent = logged ? "アカウント切替" : "ログイン";
   }
   if (!elAuthIdText) return;
 
@@ -1262,7 +1272,7 @@ async function safeSetProfileDoc(uid, handle){
 
 /* ---------------- 永続化（ローカル＋ログイン時のみFirestore） ---------------- */
 function persistHandle(){
-  if (!elAnonName) return;
+  if (!elAnonName || !authReady) return;
   prefs.handle = normalizeHandle(elAnonName.value);
   saveLocalPrefs(prefs);
 
@@ -1276,6 +1286,7 @@ function persistHandle(){
 }
 
 function persistMatchAndMyPicks(){
+  if(!authReady) return;
   prefs.matchType = matchType;
   prefs.myPicksByMode[matchType] = mySelected.map(t => t.name).slice(0, MAX_PICK);
   saveLocalPrefs(prefs);
@@ -1343,80 +1354,84 @@ async function ensureHandleOnFirstLogin(user, userDoc){
 
 /* ---------------- 認証 ---------------- */
 async function initAuth(){
-  onAuthStateChanged(auth, async (user) => {
-    updateAuthBar(user);
+  let authGeneration=0;
+  onAuthStateChanged(auth, async (user)=>{
+    const generation=++authGeneration;
+    const current=()=>generation===authGeneration && auth.currentUser?.uid===user?.uid;
+    authReady=false;
+    if(elSaveBtn)elSaveBtn.disabled=true;
+    if(elLoginBtn)elLoginBtn.disabled=true;
     steamReplayMonitor?.accountChanged(null);
-
-    if (!user) {
-      try { await signInAnonymously(auth); } catch(e){ console.error(e); }
-      return;
-    }
-
-    // 匿名（未ログイン扱い）：右上はログインボタン、履歴はローカル
-    if (!isCloudUser(user)){
-      syncHandleToInput();
-
-      matchType = normalizeMatchType(prefs.matchType);
-      updateMatchUI();
-
-      const names = prefs.myPicksByMode[matchType] || [];
-      mySelected = names.map(n => tarotData.find(t => t.name === n)).filter(Boolean).slice(0, MAX_PICK);
-      clampMyPickToMode();
-
-      resetRunState();
-      userPlays = loadLocalPlays().map(normalizeStoredPlay).filter(Boolean).slice().sort((a,b)=>historyTimeMs(b)-historyTimeMs(a));
-      renderAll();
-      return;
-    }
-
-    // ログイン済み：ユーザードック取得→初回handle設定→同期
-    const data = await safeGetUserDoc(user.uid);
-    await ensureHandleOnFirstLogin(user, data);
-
-    // prefs の反映（prefsがdocにあれば優先）
-    if (data?.prefs?.matchType && data?.prefs?.myPicksByMode) {
-      const mt = data.prefs.matchType;
-      prefs.matchType = normalizeMatchType(mt);
-
-      const mp = data.prefs.myPicksByMode;
-      prefs.myPicksByMode = normalizePicksByMode(mp);
-    }
-
-    // handleはFirestore優先（ensureHandleで入ってる可能性もある）
-    const data2 = await safeGetUserDoc(user.uid);
-    if (normalizeHandle(data2?.handle)) prefs.handle = normalizeHandle(data2.handle);
-
-    saveLocalPrefs(prefs);
-    syncHandleToInput();
-    updateAuthBar(user);
-
-    matchType = normalizeMatchType(prefs.matchType);
-    updateMatchUI();
-
-    const names = prefs.myPicksByMode[matchType] || [];
-    mySelected = names.map(n => tarotData.find(t => t.name === n)).filter(Boolean).slice(0, MAX_PICK);
-    clampMyPickToMode();
-
+    userPlays=[];
+    mySelected=[];
     resetRunState();
-    await refreshUserPlays();
-
+    clearFirestoreReadCache();
+    replaySelectionCache.clear();
+    prefsAccountUid=isCloudUser(user)?user.uid:"";
+    prefs=loadLocalPrefs(prefsAccountUid);
+    handlePrompted=false;
+    updateAuthBar(user);
+    syncHandleToInput();
     renderAll();
-    persistMatchAndMyPicks();
-    setupReplayMigrationTestControl();
-    if(auth.currentUser?.uid===user.uid)await steamReplayMonitor?.accountChanged(user.uid);
-    // Existing replays are intentionally not migrated automatically.
-    // First roll out and verify new compressed saves; migrate legacy data only in an explicit later step.
-    repairExistingReplaySelections().catch(error=>console.warn("replay selection repair failed:",error));
+    try{
+      if(!user){
+        try{await signInAnonymously(auth);}catch(e){console.error(e);}
+        return;
+      }
+      if(isCloudUser(user)){
+        const data=await safeGetUserDoc(user.uid);
+        if(!current())return;
+        await ensureHandleOnFirstLogin(user,data);
+        if(!current())return;
+        if(data?.prefs?.matchType && data?.prefs?.myPicksByMode){
+          prefs.matchType=normalizeMatchType(data.prefs.matchType);
+          prefs.myPicksByMode=normalizePicksByMode(data.prefs.myPicksByMode);
+        }
+        const data2=await safeGetUserDoc(user.uid);
+        if(!current())return;
+        if(normalizeHandle(data2?.handle))prefs.handle=normalizeHandle(data2.handle);
+        saveLocalPrefs(prefs);
+      }
+      syncHandleToInput();
+      updateAuthBar(user);
+      matchType=normalizeMatchType(prefs.matchType);
+      updateMatchUI();
+      const names=prefs.myPicksByMode[matchType]||[];
+      mySelected=names.map(n=>tarotData.find(t=>t.name===n)).filter(Boolean).slice(0,MAX_PICK);
+      clampMyPickToMode();
+      resetRunState();
+      await refreshUserPlays();
+      if(!current())return;
+      authReady=true;
+      renderAll();
+      if(isCloudUser(user)){
+        persistMatchAndMyPicks();
+        setupReplayMigrationTestControl();
+        await steamReplayMonitor?.accountChanged(user.uid);
+        if(current())repairExistingReplaySelections().catch(error=>console.warn("replay selection repair failed:",error));
+      }
+    }catch(error){
+      console.error("account initialization failed:",error);
+    }finally{
+      if(current()){
+        authReady=true;
+        if(elSaveBtn)elSaveBtn.disabled=false;
+        if(elLoginBtn)elLoginBtn.disabled=false;
+      }
+    }
   });
 }
-
 async function doLogin(){
-  const provider = new GoogleAuthProvider();
+  if(!authReady || elSaveBtn?.disabled)return;
+  const provider=new GoogleAuthProvider();
+  provider.setCustomParameters({prompt:"select_account"});
+  if(elLoginBtn)elLoginBtn.disabled=true;
   try{
-    await signInWithPopup(auth, provider);
-    // UI更新は onAuthStateChanged 側でOK
+    await signInWithPopup(auth,provider);
   }catch(e){
     console.error(e);
+  }finally{
+    if(elLoginBtn && authReady)elLoginBtn.disabled=false;
   }
 }
 
@@ -1988,7 +2003,7 @@ function endHover(){
   renderCards();
 }
 function beginEdit(play){
-  if (!play) return;
+  if (!authReady || !canModifyPlay(play,auth.currentUser)) return;
   hoverSnapshot = null;
   editingPlayId = play.id;
   editingPlaySeason = normalizeSeason(play.season);
@@ -2115,6 +2130,8 @@ function setupSteamReplayMonitor(){
 
 /* ---------------- 保存（匿名はローカル、ログイン時はFirestore） ---------------- */
 async function saveDeck(){
+  if (!authReady || elSaveBtn?.disabled) return;
+  if (editingPlayId && !canModifyPlay(userPlays.find(p=>p.id===editingPlayId),auth.currentUser)) return;
   if (elSaveBtn) elSaveBtn.disabled = true;
   setSaveStatus("保存中…");
   let replayFile = null;
@@ -2275,7 +2292,7 @@ async function saveDeck(){
       try{
         savedRef = await addDoc(collection(db, "decks"), {
           ...cloudPayload,
-          ownerUid: auth.currentUser.uid,
+          ownerUid: u.uid,
           createdAt: serverTimestamp(),
           createdAtMs: Date.now(),
           likeCount: 0
@@ -2486,35 +2503,25 @@ async function fetchAutoReplayRows(excludeUid=""){
   return Array.from(byId.values());
 }
 async function refreshUserPlays(){
-  const u = auth.currentUser;
-
-  if (!isCloudUser(u)){
-    const localRows = loadLocalPlays().slice();
-    const autoRows = await fetchAutoReplayRows();
-    userPlays = [...localRows, ...autoRows].sort((a,b) => historyTimeMs(b)-historyTimeMs(a));
+  const u=auth.currentUser;
+  const uid=isCloudUser(u)?u.uid:"";
+  if(!uid){
+    userPlays=loadLocalPlays().filter(p=>!p.ownerUid).map(normalizeStoredPlay).filter(Boolean)
+      .sort((a,b)=>historyTimeMs(b)-historyTimeMs(a));
     return;
   }
-
-  userPlays = [];
-  if (!u) return;
-
   try{
-    const rows = [
-      ...await fetchDeckRowsByOwnerUid(u.uid),
-      ...await fetchAutoReplayRows(u.uid)
-    ];
-
-    rows.sort((a,b) => (b.createdAtMs||0) - (a.createdAtMs||0));
-    userPlays = rows;
-
+    const rows=await fetchDeckRowsByOwnerUid(uid);
+    if(auth.currentUser?.uid!==uid || !isCloudUser(auth.currentUser))return;
+    userPlays=rows.filter(p=>canModifyPlay(p,u)).sort((a,b)=>historyTimeMs(b)-historyTimeMs(a));
   }catch(e){
-    console.warn("history read skipped:", e?.code || e);
-    userPlays = [];
+    console.warn("history read skipped:",e?.code||e);
+    if(auth.currentUser?.uid===uid)userPlays=[];
   }
 }
 
 async function deletePlay(playId){
-  if (!playId) return;
+  if (!playId || !authReady || !canModifyPlay(userPlays.find(p=>p.id===playId),auth.currentUser))return;
 
   const u = auth.currentUser;
 
@@ -3022,25 +3029,27 @@ function renderHistoryList(){
         if (hasReplay) addReplayButton();
       });
     }
-    const edit = document.createElement("button");
-    edit.className = "editbtn";
-    edit.type = "button";
-    edit.textContent = "編集";
-    edit.addEventListener("click", (e) => {
-      e.stopPropagation();
-      beginEdit(p);
-    });
-    right.appendChild(edit);
-
-    const del = document.createElement("button");
-    del.className = "delbtn";
-    del.type = "button";
-    del.textContent = "削除";
-    del.addEventListener("click", (e) => {
-      e.stopPropagation();
-      deletePlay(p.id);
-    });
-    right.appendChild(del);
+    if(canModifyPlay(p,auth.currentUser)){
+      const edit = document.createElement("button");
+      edit.className = "editbtn";
+      edit.type = "button";
+      edit.textContent = "編集";
+      edit.addEventListener("click", (e) => {
+        e.stopPropagation();
+        beginEdit(p);
+      });
+      right.appendChild(edit);
+  
+      const del = document.createElement("button");
+      del.className = "delbtn";
+      del.type = "button";
+      del.textContent = "削除";
+      del.addEventListener("click", (e) => {
+        e.stopPropagation();
+        deletePlay(p.id);
+      });
+      right.appendChild(del);
+    }
 
     row.appendChild(left);
     row.appendChild(date);
