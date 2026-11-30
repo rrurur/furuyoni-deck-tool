@@ -184,9 +184,20 @@ function resultKind(data){
   return "other";
 }
 
+function charBaseForId(id,tarotData){
+  const numeric=Number(id);
+  if(CHAR_ID_TO_BASE[numeric]) return CHAR_ID_TO_BASE[numeric];
+  for(const [offset,variant] of [[200,"a2"],[100,"a1"]]){
+    const base=CHAR_ID_TO_BASE[numeric-offset];
+    if(!base) continue;
+    const name=base==="yukihi_a" ? `${base}${variant.slice(1)}` : `${base}_${variant}`;
+    if((tarotData||[]).some(t=>t?.name===name)) return name;
+  }
+  return String(id);
+}
 function tarotNamesForIds(ids,deckPaths,tarotData){
   return (ids||[])
-    .map(id=>inferTarotName(CHAR_ID_TO_BASE[id]||String(id),deckPaths,tarotData))
+    .map(id=>inferTarotName(charBaseForId(id,tarotData),deckPaths,tarotData))
     .filter(Boolean);
 }
 
