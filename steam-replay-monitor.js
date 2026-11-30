@@ -126,7 +126,7 @@ export function createSteamReplayMonitor({button,getUid,save,afterSave,downloadB
           await storeOp(id,"put",config).catch(report);
           stop();
           paint();
-        }else schedule(gen,2000);
+        }else schedule(gen,5000);
       }
     }finally{
       busy=false;
@@ -173,7 +173,7 @@ export function createSteamReplayMonitor({button,getUid,save,afterSave,downloadB
     }
     if(uid!==id||generation!==gen||getUid()!==id)return;
     config={...(config||{}),enabled:true,done:config?.done||{},startedAt:config?.startedAt||Date.now()};
-    deadline=Date.now()+5*60*1000;
+    deadline=Date.now()+15*60*1000;
     await lock(id,()=>storeOp(id,"put",config));
     if(uid!==id||generation!==gen)return;
     schedule(gen,0);
