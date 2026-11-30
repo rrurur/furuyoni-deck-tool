@@ -14,6 +14,17 @@ const config={
   legacyImageFolder:"images_10-2"
 };
 
+const characters=JSON.parse(fs.readFileSync(new URL("../characters_tarot.json",import.meta.url),"utf8"));
+let checkedAssetPaths=0;
+for(const tarot of characters){
+  for(const path of [tarot.img,...(tarot.cards||[])]){
+    const urls=resolver.assetImageCandidates(path,"1-2",config);
+    assert.ok(urls.some(url=>url.includes("/s10-2/")), `archive fallback missing for ${path}`);
+    checkedAssetPaths++;
+  }
+}
+assert.ok(checkedAssetPaths>=600,"expected all current character portraits and card paths to be checked");
+
 const cardPath="images/na_22_renri_o_n_1.png";
 const tarotPath="tarots/tarot_22.png";
 const expectedCard=[
@@ -53,4 +64,4 @@ assert.deepEqual(
   resolver.assetImageCandidates(cardPath,"10-2",noAssetConfig),
   ["images_10-2/na_22_renri_o_n_1.png"]
 );
-console.log("asset-image-fallback-regression: PASS");
+console.log("asset-image-fallback-regression: PASS", checkedAssetPaths);
