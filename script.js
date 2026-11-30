@@ -39,7 +39,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
 import { firebaseConfig, appCheckConfig } from "./firebaseConfig.js";
-import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js?v=20261130-yatsuha-aa1-01";
+import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js?v=20261130-yatsuha-aa1-fix-01";
 import {
   encodeReplayForStorage,
   decodeStoredReplayBytes,
