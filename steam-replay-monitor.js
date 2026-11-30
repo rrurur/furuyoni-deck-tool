@@ -58,116 +58,126 @@ async function storeOp(uid,action,value){
     tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });}finally{db.close();}
 }
-export function createSteamReplayMonitor({button,getUid,save,afterSave,report=console.warn}){
-  let uid=null,config=null,timer=null,generation=0,busy=false,observed=new Map(),retry=new Map(),lastError="";
-  const bridgeLink=document.getElementById("steamReplayBridgeLink");
-  const isWindows=/Win/i.test(navigator.userAgentData?.platform||navigator.platform||"");
-  const supported=typeof window.showDirectoryPicker==="function" && !!navigator.locks && !!window.indexedDB;
+export function createSteamReplayMonitor({button,getUid,save,afterSave,downloadBridge,report=console.warn}){
+  const endpoint="http://127.0.0.1:17391";
+  let uid=null,config=null,timer=null,generation=0,busy=false,connected=false,deadline=0,downloaded=false;
+  const supported=!!window.fetch && !!window.indexedDB && !!navigator.locks && typeof File==="function";
   const lock=(id,callback)=>navigator.locks.request("furuyoni-steam:"+id,callback);
-  const stop=()=>{generation++;clearTimeout(timer);timer=null;observed.clear();retry.clear();};
+  const stop=()=>{generation++;clearTimeout(timer);timer=null;busy=false;connected=false;downloaded=false;};
   const paint=()=>{
     button.hidden=!supported;
-    if(bridgeLink)bridgeLink.hidden=!supported||!isWindows;
     button.disabled=!uid;
-    button.textContent=timer!==null||busy&&config?"自動保存停止":config?"自動保存を再開":"自動保存";
-
+    button.textContent="Steam連携";
   };
-  function active(id,gen){return uid===id && getUid()===id && generation===gen;}
-  function schedule(gen,delay=10000){
-    if(gen!==generation||!uid||!config)return;
-    timer=setTimeout(()=>{timer=null;scan(gen);},delay);paint();
+  const active=(id,gen)=>uid===id && getUid()===id && generation===gen && config?.enabled===true;
+  const schedule=(gen,delay=2000)=>{
+    if(gen!==generation||!uid||!config?.enabled)return;
+    clearTimeout(timer);
+    timer=setTimeout(()=>{timer=null;scan(gen);},delay);
+  };
+  async function request(path){
+    const response=await fetch(endpoint+path,{method:"GET",mode:"cors",cache:"no-store",credentials:"omit"});
+    if(!response.ok)throw new Error("Local Steam bridge unavailable");
+    return response.json();
+  }
+  async function acknowledge(id){
+    await request("/ack?id="+encodeURIComponent(id));
   }
   async function scan(gen){
-    const id=uid;if(!active(id,gen)||!config)return;
-    busy=true;paint();
+    const id=uid;
+    if(!active(id,gen)||busy)return;
+    busy=true;
     try{
-      await lock(id,async()=>{
+      const status=await request("/status");
+      if(!status?.ready)throw new Error("Steam bridge is not ready");
+      connected=true;
+      const response=await request("/next");
+      if(response?.item){
+        const item=response.item;
+        const state=await storeOp(id,"get")||config;
         if(!active(id,gen))return;
-        const state=await storeOp(id,"get");
-        if(!state||state.enabled!==true||state.startedAt!==config.startedAt){stop();config=null;return;}
-        config=state;
-        if(await state.handle.queryPermission({mode:"read"})!=="granted"){stop();return;}
-        let changed=false;
-        const entries=[];
-        for await(const handle of state.handle.values()){
-          if(handle.kind==="file"&&/\.reply$/i.test(handle.name))entries.push(handle);
-        }
-        for(const handle of entries){
-          if(!active(id,gen))break;
-          let signature;
-          try{
-            const file=await handle.getFile();
-            if(file.lastModified<=state.startedAt||file.size<=0)continue;
-            signature=replaySignature(file);
-            if(state.done?.[signature])continue;
-            if(observed.get(handle.name)!==signature){observed.set(handle.name,signature);continue;}
-            if(Date.now()-file.lastModified<5000 || (retry.get(signature)||0)>Date.now())continue;
-            const check=await handle.getFile();
-            if(replaySignature(check)!==signature)continue;
-            if(!active(id,gen))break;
-            await save(check,id,()=>active(id,gen));
-            state.done={...state.done,[signature]:true};
-            await storeOp(id,"put",state);
-            retry.delete(signature);lastError="";changed=true;
-          }catch(error){
-            if(signature)retry.set(signature,Date.now()+60000);
-            lastError=String(error?.message||error);report("Steam replay auto-save:",handle.name,error);
+        if(state.done?.[item.id]){
+          await acknowledge(item.id);
+        }else{
+          const binary=atob(item.data);
+          const bytes=new Uint8Array(binary.length);
+          for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+          const file=new File([bytes],item.name,{type:"application/octet-stream",lastModified:Number(item.lastModifiedMs)||Date.now()});
+          await save(file,id,()=>active(id,gen));
+          if(!active(id,gen))return;
+          state.done={...(state.done||{}),[item.id]:true};
+          const doneKeys=Object.keys(state.done);
+          if(doneKeys.length>2000){
+            for(const key of doneKeys.slice(0,doneKeys.length-2000))delete state.done[key];
           }
+          await storeOp(id,"put",state);
+          config=state;
+          await acknowledge(item.id);
+          await afterSave();
         }
-        if(changed&&active(id,gen))await afterSave();
-      });
-    }catch(error){lastError=String(error?.message||error);report("Steam replay monitor:",error);}
-    finally{busy=false; if(active(id,gen))schedule(gen);else paint();}
+      }
+      if(active(id,gen))schedule(gen,1000);
+    }catch(error){
+      connected=false;
+      report("Steam replay bridge:",error);
+      if(active(id,gen)){
+        if(deadline&&Date.now()>deadline){
+          config={...config,enabled:false};
+          await storeOp(id,"put",config).catch(report);
+          stop();
+          paint();
+        }else schedule(gen,2000);
+      }
+    }finally{
+      busy=false;
+    }
   }
   async function accountChanged(nextUid){
-    stop();uid=nextUid||null;config=null;lastError="";paint();
+    stop();
+    uid=nextUid||null;
+    config=null;
+    paint();
     if(!uid||!supported)return;
     const id=uid,gen=generation;
     try{
       const state=await storeOp(id,"get");
-      if(!active(id,gen))return;
-      config=state?.enabled?state:null;
-      if(config&&await config.handle.queryPermission({mode:"read"})==="granted"&&active(id,gen))schedule(gen,1000);
-      else paint();
-    }catch(error){report(error);}
+      if(uid!==id||getUid()!==id||generation!==gen)return;
+      config=state?.enabled?state:{enabled:false,done:state?.done||{}};
+      if(config.enabled){
+        deadline=0;
+        schedule(gen,1000);
+      }
+    }catch(error){report("Steam bridge account state:",error);}
   }
   button.addEventListener("click",async()=>{
-    const id=uid;if(!id||!supported||getUid()!==id)return;
-    if(timer!==null||busy&&config){
-      stop();const previous=config;config=null;paint();
-      try{await lock(id,()=>storeOp(id,"delete"));}
-      catch(error){config=previous;report(error);paint();}
+    const id=uid;
+    if(!id||!supported||getUid()!==id||busy)return;
+    if(config?.enabled&&connected){
+      stop();
+      config={...config,enabled:false};
+      await lock(id,()=>storeOp(id,"put",config));
+      paint();
       return;
     }
+    const gen=generation;
     try{
-      const old=config;
-      // Directory picker and permission requests must be initiated by the user's click.
-      let handle=old?.handle;
-      if(!handle){
-        try{
-          handle=await window.showDirectoryPicker({mode:"read",startIn:"documents"});
-        }catch(error){
-          if(["AbortError","SecurityError","NotAllowedError"].includes(error?.name)){
-            if(confirm("Steamのフォルダが選択できない場合は、Windows用の連携BATを使ってドキュメント内の FuruyoniReplayInbox を選択してください。\n連携BATをダウンロードしますか？")){
-              const link=document.createElement("a");
-              link.href=new URL("./tools/Furuyoni_SteamReplayBridge.bat",window.location.href).href;
-              link.download="Furuyoni_SteamReplayBridge.bat";
-              document.body.appendChild(link);
-              link.click();
-              link.remove();
-            }
-            return;
-          }
-          throw error;
-        }
+      const status=await request("/status");
+      if(!status?.ready)throw new Error("Steam bridge is not ready");
+      connected=true;
+    }catch{
+      connected=false;
+      if(!downloaded){
+        downloadBridge?.();
+        downloaded=true;
       }
-      if(await handle.requestPermission({mode:"read"})!=="granted")return;
-      if(uid!==id||getUid()!==id)return;
-      const state=old||{handle,startedAt:Date.now(),done:{},enabled:true};
-      await lock(id,()=>storeOp(id,"put",state));
-      if(uid!==id||getUid()!==id)return;
-      config=state;stop();schedule(generation,1000);
-    }catch(error){if(error?.name!=="AbortError"){lastError=String(error?.message||error);report(error);alert("自動保存を開始できませんでした。\n"+lastError);}paint();}
+    }
+    if(uid!==id||generation!==gen||getUid()!==id)return;
+    config={...(config||{}),enabled:true,done:config?.done||{},startedAt:config?.startedAt||Date.now()};
+    deadline=Date.now()+5*60*1000;
+    await lock(id,()=>storeOp(id,"put",config));
+    if(uid!==id||generation!==gen)return;
+    schedule(gen,0);
+    paint();
   });
   paint();
   return {accountChanged};
