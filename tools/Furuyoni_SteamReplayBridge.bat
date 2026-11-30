@@ -8,7 +8,7 @@ pause
 exit /b
 :POWERSHELL
 $ErrorActionPreference = 'Stop'
-$mutex = New-Object System.Threading.Mutex($false, 'Local\FuruyoniSteamReplayBridge')
+$mutex = [System.Threading.Mutex]::new($false, 'Local\FuruyoniSteamReplayBridge')
 $owned = $false
 try {
   try { $owned = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $owned = $true }
