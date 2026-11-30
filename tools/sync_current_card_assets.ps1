@@ -77,15 +77,15 @@ function Get-OfficialTarotSource([string]$TargetLeaf) {
     return $direct
   }
 
-  $matches = @(
+  $candidateFiles = @(
     Get-ChildItem -LiteralPath $commonsTarotsDir -File -Filter "*.png" |
       Where-Object { (Convert-TarotLeafName $_.Name) -ieq $TargetLeaf }
   )
-  if ($matches.Count -gt 1) {
+  if ($candidateFiles.Count -gt 1) {
     throw "公式タロットの変換先が重複しています: $TargetLeaf"
   }
-  if ($matches.Count -eq 1) {
-    return $matches[0].FullName
+  if ($candidateFiles.Count -eq 1) {
+    return $candidateFiles[0].FullName
   }
   return $null
 }
