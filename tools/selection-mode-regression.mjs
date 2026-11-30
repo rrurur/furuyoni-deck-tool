@@ -38,6 +38,10 @@ assert.equal(
   inferImportedMatchType("origin",[currentBase,currentVariant],replayNames,originNames),
   "complete"
 );
+assert.equal(
+  inferImportedMatchType("classic",[currentBase,currentVariant],replayNames,originNames),
+  "classic"
+);
 
 // Base-only selections can remain in the user's current 完全戦 / 起源戦 mode.
 assert.equal(inferImportedMatchType("origin",[currentBase],replayNames,originNames),"origin");
