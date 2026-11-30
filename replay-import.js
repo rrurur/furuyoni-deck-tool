@@ -190,7 +190,9 @@ function charBaseForId(id,tarotData){
   for(const [offset,variant] of [[200,"a2"],[100,"a1"]]){
     const base=CHAR_ID_TO_BASE[numeric-offset];
     if(!base) continue;
-    const name=base==="yukihi_a" ? `${base}${variant.slice(1)}` : `${base}_${variant}`;
+    const name=base==="yukihi_a"
+      ? `${base}${variant.slice(1)}`
+      : (base==="yatsuha" && variant==="a2" ? "yatsuha_aa1" : `${base}_${variant}`);
     if((tarotData||[]).some(t=>t?.name===name)) return name;
   }
   return String(id);
