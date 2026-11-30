@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "FURUYONI_REPLAY_BRIDGE=%~f0"
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -STA -Command "$raw = Get-Content -LiteralPath $env:FURUYONI_REPLAY_BRIDGE -Raw; $marker = ':__POWERSHELL__'; $index = $raw.IndexOf($marker); if ($index -lt 0) { throw 'PowerShell section not found.' }; Invoke-Expression ($raw.Substring($index + $marker.Length))"
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -STA -Command "$raw = Get-Content -LiteralPath $env:FURUYONI_REPLAY_BRIDGE -Raw; $marker = [Environment]::NewLine + ':__POWERSHELL__'; $index = $raw.IndexOf($marker); if ($index -lt 0) { throw 'PowerShell section not found.' }; Invoke-Expression ($raw.Substring($index + $marker.Length))"
 set "BRIDGE_EXIT=%ERRORLEVEL%"
 exit /b %BRIDGE_EXIT%
 :__POWERSHELL__
