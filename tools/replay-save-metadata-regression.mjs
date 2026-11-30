@@ -17,7 +17,7 @@ const allowedOwnerUpdateKeys=new Set([
 
 const replayMetadataObjects=[...script.matchAll(/return\s*\{([\s\S]*?)\n\s*\};/g)]
   .map(match=>match[1])
-  .filter(body=>/\breplayStorage\s*:/.test(body));
+  .filter(body=>/\breplayStorage\s*:/.test(body)&&/replayName:\s*String\(file\.name/.test(body));
 
 assert.equal(replayMetadataObjects.length,3,
   "Storage, legacy Firestore, and gzip Firestore must each return replay metadata");
