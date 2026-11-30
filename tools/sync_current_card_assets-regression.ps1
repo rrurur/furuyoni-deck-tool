@@ -11,6 +11,7 @@ try {
     (Join-Path $repo "tarots"),
     (Join-Path $timeline "public"),
     (Join-Path $timeline "public\assets\replay\images"),
+    (Join-Path $timeline "public\assets\replay\tarots"),
     (Join-Path $commons "cards"),
     (Join-Path $commons "tarots")
   )) {
@@ -25,6 +26,11 @@ try {
       name = "saine"
       img = "tarots/tarot_02.png"
       cards = @("images/na_02_saine_o_n_1.png", "images/na_02_saine_o_n_2.png")
+    },
+    @{
+      name = "yatsuha_aa1"
+      img = "tarots/tarot_16_aa1.png"
+      cards = @()
     }
   )
   $charactersJson = ConvertTo-Json -InputObject $characters -Depth 5
@@ -32,6 +38,7 @@ try {
 
   Set-Content -LiteralPath (Join-Path $repo "images\na_02_saine_o_n_1.png") -Value "local-card" -Encoding UTF8
   Set-Content -LiteralPath (Join-Path $repo "tarots\tarot_02.png") -Value "local-tarot" -Encoding UTF8
+  Set-Content -LiteralPath (Join-Path $commons "tarots\tarot_16_yatsuha_aa1.png") -Value "official-yatsuha-aa1" -Encoding UTF8
   Set-Content -LiteralPath (Join-Path $commons "cards\02_saine_o_n_2.png") -Value "official-card" -Encoding UTF8
   Set-Content -LiteralPath (Join-Path $timeline "public\assets\replay\images\keep-old.png") -Value "preserve" -Encoding UTF8
 
@@ -48,6 +55,14 @@ try {
   }
   if (-not (Test-Path -LiteralPath (Join-Path $timeline "public\assets\replay\tarots\tarot_02.png") -PathType Leaf)) {
     throw "タロット画像がFirebase公開フォルダへ同期されていません。"
+  }
+  $yatsuhaLocal = Join-Path $repo "tarots\tarot_16_aa1.png"
+  $yatsuhaPublished = Join-Path $timeline "public\assets\replay\tarots\tarot_16_aa1.png"
+  if (-not (Test-Path -LiteralPath $yatsuhaLocal -PathType Leaf) -or -not (Test-Path -LiteralPath $yatsuhaPublished -PathType Leaf)) {
+    throw "ヤツハAA1の公式タロットが tarot_16_aa1.png として同期されていません。"
+  }
+  if ((Get-Content -LiteralPath $yatsuhaPublished -Raw -Encoding UTF8) -ne "official-yatsuha-aa1") {
+    throw "ヤツハAA1のタロットが別画像へ誤対応しています。"
   }
   if (-not (Test-Path -LiteralPath (Join-Path $timeline "public\season_config.json") -PathType Leaf)) {
     throw "season_config.json がTL側へ同期されていません。"
