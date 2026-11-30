@@ -51,7 +51,7 @@ import {
   loadAssetImageFallback
 } from "./asset-image-resolver.js";
 import { inferImportedMatchType } from "./selection-mode.js";
-import { createSteamReplayMonitor, completedReply, buildAutoReplayPayload, sameReplayRecord } from "./steam-replay-monitor.js";
+import { createSteamReplayMonitor, completedReply, buildAutoReplayPayload, sameReplayRecord } from "./steam-replay-monitor.js?v=20261130-no-hover-text-01";
 
 /* （未使用でもOK：将来の保存先用） */
 const baseFolder = "S10-1";
