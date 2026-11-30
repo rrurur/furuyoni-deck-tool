@@ -14,6 +14,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "tarot-asset-names.ps1")
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ConfigPath = Join-Path $RepoRoot "season_config.json"
@@ -165,14 +166,6 @@ function Get-OfficialStandardCardIndex {
     $index[$key] = "images/na_$($source.Name)"
   }
   return $index
-}
-
-function Convert-TarotLeafName($OfficialLeaf) {
-  $name = [System.IO.Path]::GetFileNameWithoutExtension($OfficialLeaf)
-  if ($name -match "^tarot_(\d+)_.+?(_a\d+)?$") {
-    return "tarot_$($Matches[1])$($Matches[2]).png"
-  }
-  return $OfficialLeaf
 }
 
 foreach ($path in @($ConfigPath, $CharactersPath, $LegacyIdMapPath, $CardsSourceDir, $TarotsSourceDir, $ImagesDir, $TarotsDir)) {
