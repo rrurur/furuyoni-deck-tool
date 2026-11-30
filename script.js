@@ -50,7 +50,7 @@ import {
 import {
   applyAssetImageFallback,
   loadAssetImageFallback
-} from "./asset-image-resolver.js";
+} from "./asset-image-resolver.js?v=20261130-card-assets-sync-02";
 import { inferImportedMatchType } from "./selection-mode.js";
 import { createSteamReplayMonitor, completedReply, buildAutoReplayPayload, sameReplayRecord } from "./steam-replay-monitor.js?v=20261130-steam-link-02";
 
@@ -534,19 +534,44 @@ function normalizeStoredPlay(play){
   if (!play || typeof play !== "object") return null;
   return { ...play, season: normalizeSeason(play.season) };
 }
-function storedCardPaths(play){
-  if (Array.isArray(play?.cardPaths)) {
-    return play.cardPaths.slice(0, 10).map(path => typeof path === "string" ? path : "");
+function canonicalCardAssetPath(path){
+  return String(path || "")
+    .replace(/^\.\//, "")
+    .replace(/_rework(?=\.png$)/i, "")
+    .replace(/_s\d+(?:_\d+)?(?=\.png$)/i, "");
+}
+function resolveStoredCardPath(path, id, season){
+  const original = typeof path === "string" ? path : "";
+  if (!original) return "";
+  const normalizedSeason = normalizeSeason(season);
+  const isReplaySeason = normalizedSeason === CURRENT_SEASON || normalizedSeason === "再演";
+  if (!isReplaySeason) return original;
+
+  const canonical = canonicalCardAssetPath(original);
+  if (canonical !== original && cardPathById.includes(canonical)) return canonical;
+
+  const numericId = typeof id === "number" && Number.isInteger(id) && id >= 0 ? id : -1;
+  if (numericId >= 0 && !cardPathById.includes(original)) {
+    const currentPath = cardPathById[numericId] || "";
+    if (currentPath) return currentPath;
   }
-  const ids = Array.isArray(play?.cardIds) ? play.cardIds : [];
+  return original;
+}
+function storedCardPaths(play){
   const season = normalizeSeason(play?.season);
+  const ids = Array.isArray(play?.cardIds) ? play.cardIds : [];
+  if (Array.isArray(play?.cardPaths)) {
+    return play.cardPaths.slice(0, 10).map((path, index) =>
+      resolveStoredCardPath(typeof path === "string" ? path : "", ids[index], season)
+    );
+  }
   const isReplaySeason = season === CURRENT_SEASON || season === "再演";
   const lookup = isReplaySeason && cardPathById.length
     ? cardPathById
     : (LEGACY_CARD_PATHS.length ? LEGACY_CARD_PATHS : cardPathById);
   return ids.slice(0, 10).map(id => {
     if (typeof id !== "number" || id < 0) return "";
-    return lookup[id] || "";
+    return resolveStoredCardPath(lookup[id] || "", id, season);
   });
 }
 function storedTarotNames(play, namesKey, indexesKey){
@@ -1178,9 +1203,12 @@ function clearEditingState(){
   deckDisplaySeason = CURRENT_SEASON;
   clearReplaySelection();
 }
-function fillSlotsFromPaths(slots, paths){
+function fillSlotsFromPaths(slots, paths, ids, season = deckDisplaySeason){
   slots.fill(null);
-  (paths || []).slice(0, 10).forEach((path, i) => { slots[i] = path || null; });
+  (paths || []).slice(0, 10).forEach((path, i) => {
+    const id = Array.isArray(ids) ? ids[i] : -1;
+    slots[i] = resolveStoredCardPath(path, id, season) || null;
+  });
 }
 function tarotsFromNames(names){
   return (names || []).map(name => tarotData.find(t => t.name === name)).filter(Boolean).slice(0, MAX_PICK);
@@ -1197,8 +1225,8 @@ async function applySelectedReplay(){
   mySelected = tarotsFromNames(imported.myTarotNames);
   oppSelected = tarotsFromNames(imported.oppTarotNames);
   adoptImportedMatchType([...mySelected,...oppSelected]);
-  fillSlotsFromPaths(deckSlots, imported.myDeckPaths);
-  fillSlotsFromPaths(oppDeckSlots, imported.oppDeckPaths);
+  fillSlotsFromPaths(deckSlots, imported.myDeckPaths, null, CURRENT_SEASON);
+  fillSlotsFromPaths(oppDeckSlots, imported.oppDeckPaths, null, CURRENT_SEASON);
   deckDisplaySeason = CURRENT_SEASON;
   setRecordKind(imported.resultKind);
   clampMyPickToMode();
@@ -2040,7 +2068,7 @@ function beginEdit(play){
   ) ? replaySelectionMeta(play) : null;
   pendingReplayTimeMs = Number(play.replayTimeMs)>0 ? Number(play.replayTimeMs) : null;
   applyDeckFromStoredPlay(play);
-  fillSlotsFromPaths(oppDeckSlots, play.oppCardPaths || []);
+  fillSlotsFromPaths(oppDeckSlots, play.oppCardPaths || [], play.oppCardIds, editingPlaySeason);
 
   if (elCardPreview){
     elCardPreview.src = "";
