@@ -451,7 +451,7 @@ function isReplayTarot(tarot){
   return replayTarotNameSet.has(String(tarot?.name || ""));
 }
 function isReplayOriginTarot(tarot){
-  return isReplayTarot(tarot) && !String(tarot?.name || "").match(/_(?:a[12]|aa1)$/);
+  return isReplayTarot(tarot) && !String(tarot?.name || "").match(/_a{1,2}[12]$/);
 }
 function tarotVariantOrder(name){
   const s = String(name || "");
