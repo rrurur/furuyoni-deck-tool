@@ -35,7 +35,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%tools\sync_curren
 if errorlevel 1 goto failed
 
 echo.
-echo [2/2] Deploying Firebase Hosting only.
+echo [2/2] Local asset synchronization completed.
+echo Firebase Hosting is not deployed automatically.
+choice /C YN /M "Deploy Firebase Hosting now? (Y/N)"
+if errorlevel 2 goto done
+if errorlevel 1 goto deploy
+goto done
+
+:deploy
+echo.
+echo Deploying Firebase Hosting only.
 pushd "%TIMELINE_ROOT%"
 call npx --yes firebase-tools deploy --only hosting --project furuyoni-diary-1918f --non-interactive
 set "DEPLOY_RESULT=%ERRORLEVEL%"
@@ -44,6 +53,14 @@ if not "%DEPLOY_RESULT%"=="0" goto failed
 
 echo.
 echo SUCCESS: assets synchronized and Firebase Hosting deployed.
+goto finish
+
+:done
+echo.
+echo Local assets synchronized. Firebase Hosting was not changed.
+goto finish
+
+:finish
 echo This command window will remain open. Type EXIT when finished.
 pause
 exit /b 0
