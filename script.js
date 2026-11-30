@@ -49,6 +49,7 @@ import {
   applyAssetImageFallback,
   loadAssetImageFallback
 } from "./asset-image-resolver.js";
+import { inferImportedMatchType } from "./selection-mode.js";
 
 /* （未使用でもOK：将来の保存先用） */
 const baseFolder = "S10-1";
@@ -454,6 +455,15 @@ function filteredTarots(){
   else if (matchType === "origin") arr = tarotData.filter(isReplayOriginTarot);
   else arr = tarotData.slice();
   return arr.slice().sort(compareTarots);
+}
+function adoptImportedMatchType(tarots){
+  const names=(tarots||[]).map(t=>t?.name).filter(Boolean);
+  const originNames=tarotData.filter(isReplayOriginTarot).map(t=>t.name);
+  const next=inferImportedMatchType(matchType,names,REPLAY_TAROT_NAMES,originNames);
+  if(next!==matchType){
+    matchType=next;
+    updateMatchUI();
+  }
 }
 function findIndexByName(arr, name){
   return arr.findIndex(t => t && t.name === name);
@@ -1169,6 +1179,7 @@ async function applySelectedReplay(){
   prepared.data=null;
   mySelected = tarotsFromNames(imported.myTarotNames);
   oppSelected = tarotsFromNames(imported.oppTarotNames);
+  adoptImportedMatchType([...mySelected,...oppSelected]);
   fillSlotsFromPaths(deckSlots, imported.myDeckPaths);
   fillSlotsFromPaths(oppDeckSlots, imported.oppDeckPaths);
   deckDisplaySeason = CURRENT_SEASON;
@@ -1988,6 +1999,7 @@ function beginEdit(play){
 
   mySelected = storedTarots(play, "myTarotNames", "myTarotIdx");
   oppSelected = storedTarots(play, "oppTarotNames", "oppTarotIdx");
+  adoptImportedMatchType([...mySelected,...oppSelected]);
 
   clampMyPickToMode();
   clampOppPickToMode();
