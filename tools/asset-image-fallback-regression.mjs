@@ -9,7 +9,7 @@ const config={
   legacySeason:"10-2",
   currentAssetFolder:"replay",
   assetFoldersBySeason:{"再演":"replay","10-2":"s10-2"},
-  assetVersion:"20261109-s1-2-utsuro-a1",
+  assetVersion:"20261130-card-assets-sync-02",
   imageFoldersBySeason:{"10-2":"images_10-2"},
   legacyImageFolder:"images_10-2"
 };
@@ -41,6 +41,25 @@ assert.deepEqual(
   resolver.assetImageCandidates(cardPath,"10-2",config),
   [expectedCard[1],expectedCard[0]]
 );
+
+
+const oldSainePath="images/na_02_saine_o_n_1_s6_2.png";
+assert.deepEqual(resolver.assetImageCandidates(oldSainePath,"1-2",config),[
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1_s6_2.png?v=20261130-card-assets-sync-02",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1.png?v=20261130-card-assets-sync-02",
+  "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_02_saine_o_n_1_s6_2.png",
+  "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_02_saine_o_n_1.png"
+]);
+assert.deepEqual(resolver.assetImageCandidates(oldSainePath,"10-2",config),[
+  "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_02_saine_o_n_1_s6_2.png",
+  "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_02_saine_o_n_1.png",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1_s6_2.png?v=20261130-card-assets-sync-02",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1.png?v=20261130-card-assets-sync-02"
+]);
+assert.deepEqual(resolver.assetImageCandidates("images/na_02_saine_a1_n_1_rework.png","1-2",config).slice(0,2),[
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_a1_n_1_rework.png?v=20261130-card-assets-sync-02",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_a1_n_1.png?v=20261130-card-assets-sync-02"
+]);
 
 const img={src:"",onerror:null,removeAttribute(name){if(name==="src")this.src="";}};
 resolver.applyAssetImageFallback(img,cardPath,"1-2",config);
