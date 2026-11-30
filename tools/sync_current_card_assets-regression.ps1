@@ -61,7 +61,7 @@ try {
   if (-not (Test-Path -LiteralPath $yatsuhaLocal -PathType Leaf) -or -not (Test-Path -LiteralPath $yatsuhaPublished -PathType Leaf)) {
     throw "ヤツハAA1の公式タロットが tarot_16_aa1.png として同期されていません。"
   }
-  if ((Get-Content -LiteralPath $yatsuhaPublished -Raw -Encoding UTF8) -ne "official-yatsuha-aa1") {
+  if ((Get-Content -LiteralPath $yatsuhaPublished -Raw -Encoding UTF8).Trim() -ne "official-yatsuha-aa1") {
     throw "ヤツハAA1のタロットが別画像へ誤対応しています。"
   }
   if (-not (Test-Path -LiteralPath (Join-Path $timeline "public\season_config.json") -PathType Leaf)) {
