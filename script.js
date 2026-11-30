@@ -45,6 +45,10 @@ import {
   replayChunkPrefix,
   replayChunkId
 } from "./replay-storage-codec.js";
+import {
+  applyAssetImageFallback,
+  loadAssetImageFallback
+} from "./asset-image-resolver.js";
 
 /* （未使用でもOK：将来の保存先用） */
 const baseFolder = "S10-1";
@@ -180,6 +184,16 @@ const REPLAY_TAROT_NAMES = SEASON_CONFIG.replayTarotNames;
 const MATCH_TYPES = SEASON_CONFIG.matchTypes;
 const MATCH_TYPE_LABELS = SEASON_CONFIG.matchTypeLabels;
 const WEAPON_LABEL_OVERRIDES = SEASON_CONFIG.weaponLabelOverrides;
+const ASSET_IMAGE_CONFIG = {
+  assetBaseUrl: ASSET_BASE_URL,
+  currentSeason: CURRENT_SEASON,
+  legacySeason: LEGACY_SEASON,
+  currentAssetFolder: CURRENT_ASSET_FOLDER,
+  assetFoldersBySeason: ASSET_FOLDERS_BY_SEASON,
+  assetVersion: ASSET_VERSION,
+  imageFoldersBySeason: IMAGE_FOLDERS_BY_SEASON,
+  legacyImageFolder: LEGACY_IMAGE_FOLDER
+};
 const COMMONS_CREDIT = SEASON_CONFIG.commonsCredit;
 
 const DEFAULT_LEGACY_ID_MAP = Object.freeze({
@@ -486,16 +500,10 @@ function resolveTarotImagePath(tarotPath){
   return resolveAssetPath(tarotPath, CURRENT_SEASON);
 }
 function applyCardImage(img, cardPath, season=CURRENT_SEASON){
-  const primary = resolveCardImagePath(cardPath, season);
-  const fallback = resolveCardImagePath(cardPath, CURRENT_SEASON);
-  img.onerror = null;
-  if (primary !== fallback) {
-    img.onerror = () => {
-      img.onerror = null;
-      img.src = fallback;
-    };
-  }
-  img.src = primary;
+  applyAssetImageFallback(img, cardPath, season, ASSET_IMAGE_CONFIG);
+}
+function applyTarotImage(img, tarotPath, season=CURRENT_SEASON){
+  applyAssetImageFallback(img, tarotPath, season, ASSET_IMAGE_CONFIG);
 }
 function normalizeStoredPlay(play){
   if (!play || typeof play !== "object") return null;
@@ -1425,7 +1433,7 @@ function renderTarotList(container, selectedArr, onToggle){
   container.innerHTML = "";
   filteredTarots().forEach(t => {
     const img = document.createElement("img");
-    img.src = resolveTarotImagePath(t.img);
+    applyTarotImage(img, t.img);
     img.alt = displayName(t);
     if (findIndexByName(selectedArr, t.name) >= 0) img.classList.add("selected");
     img.addEventListener("click", () => onToggle(t));
@@ -1455,7 +1463,7 @@ function renderSelectedSlots(container, selectedArr, onRemoveAt, onSwapOrMove){
     const tarot = selectedArr[i];
     const img = document.createElement("img");
 
-    img.src = resolveTarotImagePath(tarot.img);
+    applyTarotImage(img, tarot.img);
     img.alt = displayName(tarot);
 
     img.draggable = true;
@@ -1774,12 +1782,7 @@ function loadImg(src){
   });
 }
 function loadCardImage(cardPath, season=CURRENT_SEASON){
-  const primary = resolveCardImagePath(cardPath, season);
-  const fallback = resolveCardImagePath(cardPath, CURRENT_SEASON);
-  return loadImg(primary).catch(err => {
-    if (primary !== fallback) return loadImg(fallback);
-    throw err;
-  });
+  return loadAssetImageFallback(cardPath, season, ASSET_IMAGE_CONFIG, loadImg);
 }
 async function exportDeckPng(){
   try{
