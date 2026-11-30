@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/verify-card-id-season.yml"
       - "script.js"
+      - "season_config.json"
       - "tools/card-id-season-regression.mjs"
 permissions:
   contents: read
