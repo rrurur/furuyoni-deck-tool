@@ -59,7 +59,7 @@ async function storeOp(uid,action,value){
   });}finally{db.close();}
 }
 export function createSteamReplayMonitor({button,getUid,save,afterSave,report=console.warn}){
-  let uid=null,config=null,timer=null,generation=0,busy=false,observed=new Map(),retry=new Map();
+  let uid=null,config=null,timer=null,generation=0,busy=false,observed=new Map(),retry=new Map(),lastError="";
   const supported=typeof window.showDirectoryPicker==="function" && !!navigator.locks && !!window.indexedDB;
   const lock=(id,callback)=>navigator.locks.request("furuyoni-steam:"+id,callback);
   const stop=()=>{generation++;clearTimeout(timer);timer=null;observed.clear();retry.clear();};
@@ -67,7 +67,7 @@ export function createSteamReplayMonitor({button,getUid,save,afterSave,report=co
     button.hidden=!supported;
     button.disabled=!uid;
     button.textContent=timer!==null||busy&&config?"自動保存停止":config?"自動保存を再開":"自動保存";
-    button.title="新規Steam対戦をログイン中のアカウントの公開履歴へ自動保存";
+    button.title=lastError ? "自動保存エラー（再試行します）: "+lastError : "新規Steam対戦をログイン中のアカウントの公開履歴へ自動保存";
   };
   function active(id,gen){return uid===id && getUid()===id && generation===gen;}
   function schedule(gen,delay=10000){
@@ -105,19 +105,19 @@ export function createSteamReplayMonitor({button,getUid,save,afterSave,report=co
             await save(check,id,()=>active(id,gen));
             state.done={...state.done,[signature]:true};
             await storeOp(id,"put",state);
-            retry.delete(signature);changed=true;
+            retry.delete(signature);lastError="";changed=true;
           }catch(error){
             if(signature)retry.set(signature,Date.now()+60000);
-            report("Steam replay auto-save:",handle.name,error);
+            lastError=String(error?.message||error);report("Steam replay auto-save:",handle.name,error);
           }
         }
         if(changed&&active(id,gen))await afterSave();
       });
-    }catch(error){report("Steam replay monitor:",error);}
+    }catch(error){lastError=String(error?.message||error);report("Steam replay monitor:",error);}
     finally{busy=false; if(active(id,gen))schedule(gen);else paint();}
   }
   async function accountChanged(nextUid){
-    stop();uid=nextUid||null;config=null;paint();
+    stop();uid=nextUid||null;config=null;lastError="";paint();
     if(!uid||!supported)return;
     const id=uid,gen=generation;
     try{
@@ -146,7 +146,7 @@ export function createSteamReplayMonitor({button,getUid,save,afterSave,report=co
       await lock(id,()=>storeOp(id,"put",state));
       if(uid!==id||getUid()!==id)return;
       config=state;stop();schedule(generation,1000);
-    }catch(error){if(error?.name!=="AbortError")report(error);paint();}
+    }catch(error){if(error?.name!=="AbortError"){lastError=String(error?.message||error);report(error);alert("自動保存を開始できませんでした。\n"+lastError);}paint();}
   });
   paint();
   return {accountChanged};
