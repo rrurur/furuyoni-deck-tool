@@ -68,3 +68,9 @@ jobs:
 ) {
             throw "Repair BAT must keep the console open and use Windows PowerShell."
           }
+) {
+            throw "Repair BAT must keep the console open and use Windows PowerShell."
+          }
+) {
+            throw "Repair BAT must keep the console open and use Windows PowerShell."
+          }
