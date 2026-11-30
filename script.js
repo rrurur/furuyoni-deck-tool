@@ -26,7 +26,8 @@ import {
   limit,
   serverTimestamp,
   deleteDoc,
-  Bytes
+  Bytes,
+  runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import {
   getStorage,
@@ -50,6 +51,7 @@ import {
   loadAssetImageFallback
 } from "./asset-image-resolver.js";
 import { inferImportedMatchType } from "./selection-mode.js";
+import { createSteamReplayMonitor, completedReply, buildAutoReplayPayload, sameReplayRecord } from "./steam-replay-monitor.js";
 
 /* （未使用でもOK：将来の保存先用） */
 const baseFolder = "S10-1";
@@ -757,11 +759,12 @@ async function deleteReplayChunkSet(deckId,replayStorage,replayChunkCount){
     }
   }
 }
-async function uploadReplayToFirestore(deckId,file){
+async function uploadReplayToFirestore(deckId,file,preparedOverride=null,expectedUid=null){
   validateReplayFile(file);
   const u=auth.currentUser;
   if(!isCloudUser(u)) throw new Error("リプレイの公開にはGoogleログインが必要です。");
-  const prepared=await prepareReplayFile(file);
+  if(expectedUid!==null && u.uid!==expectedUid) throw new Error("ログインアカウントが変わりました。");
+  const prepared=preparedOverride||await prepareReplayFile(file);
   const encoded=prepared.encoded;
   // Always write a new replay to its own prefixed chunk set before switching metadata.
   // This keeps the old replay intact even when gzip is unavailable or not beneficial.
@@ -1342,6 +1345,7 @@ async function ensureHandleOnFirstLogin(user, userDoc){
 async function initAuth(){
   onAuthStateChanged(auth, async (user) => {
     updateAuthBar(user);
+    steamReplayMonitor?.accountChanged(null);
 
     if (!user) {
       try { await signInAnonymously(auth); } catch(e){ console.error(e); }
@@ -1399,6 +1403,7 @@ async function initAuth(){
     renderAll();
     persistMatchAndMyPicks();
     setupReplayMigrationTestControl();
+    if(auth.currentUser?.uid===user.uid)await steamReplayMonitor?.accountChanged(user.uid);
     // Existing replays are intentionally not migrated automatically.
     // First roll out and verify new compressed saves; migrate legacy data only in an explicit later step.
     repairExistingReplaySelections().catch(error=>console.warn("replay selection repair failed:",error));
@@ -2020,6 +2025,92 @@ function beginEdit(play){
 
   persistMatchAndMyPicks();
   renderAll();
+}
+
+
+let steamReplayMonitor=null;
+async function saveDetectedSteamReplay(file,uid,isActive){
+  const check=()=>{
+    if(!isActive()||!isCloudUser(auth.currentUser)||auth.currentUser.uid!==uid)
+      throw new Error("自動保存が停止されました。");
+  };
+  check();
+  const prepared=await prepareReplayFile(file,true);
+  if(!completedReply(prepared.data))throw new Error("対戦終了を確認できないリプレイです。");
+  const imported=extractReplayFormData(prepared.data,tarotData);
+  const type=inferImportedMatchType(matchType,[...imported.myTarotNames,...imported.oppTarotNames],
+    REPLAY_TAROT_NAMES,tarotData.filter(isReplayOriginTarot).map(t=>t.name));
+  const payload=buildAutoReplayPayload(imported,{
+    season:CURRENT_SEASON,matchType:matchTypeId(type),resultType:resultTypeId(imported.resultKind),
+    replayTimeMs:replayTimestampMs(prepared.data),tarotIndexByName,cardIdByPath
+  });
+  // The source hash, not a mutable filename or timestamp, identifies an automatic import.
+  const rawHash=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+  const hash=[...new Uint8Array(rawHash)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const target=doc(db,"decks","steam_"+uid+"_"+hash);
+  check();
+  const duplicates=await getDocs(query(collection(db,"decks"),where("ownerUid","==",uid),
+    where("replayTimeMs","==",payload.replayTimeMs)));
+  if(duplicates.docs.some(s=>s.id!==target.id && sameReplayRecord(s.data(),payload)))return;
+  check();
+  const createdAtMs=Date.now();
+  const state=await runTransaction(db,async tx=>{
+    check();
+    const snap=await tx.get(target);
+    if(snap.exists()){
+      const d=snap.data();
+      if(d.ownerUid!==uid)throw new Error("リプレイの所有者が一致しません。");
+      if(d.replayPath||Number(d.replayChunkCount)>0)return "done";
+      // Resume an interrupted automatic save, but never overwrite its existing deck/memo.
+      return "resume";
+    }
+    tx.set(target,{...payload,ownerUid:uid,likeCount:0,
+      createdAt:serverTimestamp(),createdAtMs,updatedAt:serverTimestamp(),updatedAtMs:createdAtMs});
+    return "created";
+  });
+  if(state==="done")return;
+  let meta=null,committed=false;
+  try{
+    check();
+    meta=await uploadReplayToFirestore(target.id,file,prepared,uid);
+    check();
+    await runTransaction(db,async tx=>{
+      check();
+      const snap=await tx.get(target);
+      if(!snap.exists()||snap.data().ownerUid!==uid)throw new Error("保存先を確認できません。");
+      if(snap.data().replayPath||Number(snap.data().replayChunkCount)>0)
+        throw new Error("リプレイが既に保存されています。");
+      tx.update(target,{...meta,updatedAt:serverTimestamp(),updatedAtMs:Date.now()});
+    });
+    committed=true;
+  }catch(error){
+    if(!committed&&isCloudUser(auth.currentUser)&&auth.currentUser.uid===uid){
+      if(meta)await deleteReplayChunkSet(target.id,meta.replayStorage,meta.replayChunkCount);
+      if(state==="created"){
+        try{
+          await runTransaction(db,async tx=>{
+            const snap=await tx.get(target),d=snap.data();
+            if(snap.exists()&&d.ownerUid===uid&&!d.replayPath&&!Number(d.replayChunkCount)
+              &&d.updatedAtMs===createdAtMs&&d.createdAtMs===createdAtMs)tx.delete(target);
+          });
+        }catch(cleanupError){console.warn("automatic replay cleanup:",cleanupError);}
+      }
+    }
+    throw error;
+  }
+}
+function setupSteamReplayMonitor(){
+  const button=document.getElementById("steamAutoSaveBtn");
+  if(!button)return;
+  steamReplayMonitor=createSteamReplayMonitor({
+    button,getUid:()=>isCloudUser(auth.currentUser)?auth.currentUser.uid:null,
+    save:saveDetectedSteamReplay,
+    afterSave:async()=>{
+      clearFirestoreReadCache();
+      await refreshUserPlays();
+      renderRightStatsAndHistory();
+    }
+  });
 }
 
 /* ---------------- 保存（匿名はローカル、ログイン時はFirestore） ---------------- */
@@ -3113,6 +3204,7 @@ async function main(){
   setRecordKind("win");
 
   renderAll();
+  setupSteamReplayMonitor();
   await initAuth();
 
   window.addEventListener("resize", () => drawHistoryChart());
