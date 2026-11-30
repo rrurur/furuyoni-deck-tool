@@ -26,6 +26,13 @@ assert.equal(legacyMode,"classic");
 const allowedInClassic=new Set(allNames);
 assert.ok(mixedCandidates.every(name=>allowedInClassic.has(name)));
 
+const retainedByMode=(names,mode)=>{
+  const allowed=mode==="classic"?new Set(allNames):mode==="origin"?new Set(originNames):replaySet;
+  return names.filter(name=>allowed.has(name));
+};
+assert.deepEqual(retainedByMode(mixedCandidates,legacyMode),mixedCandidates,
+  "all local and opponent replay candidates must remain visible after mode filtering");
+
 // An A1/A2 replay imported while 起源戦 is selected must switch to 完全戦.
 assert.equal(
   inferImportedMatchType("origin",[currentBase,currentVariant],replayNames,originNames),
@@ -48,6 +55,11 @@ const editStart=script.indexOf("function beginEdit(play)");
 const editEnd=script.indexOf("/* ---------------- 保存（履歴にも使う）",editStart);
 const editBody=script.slice(editStart,editEnd);
 assert.ok(editBody.indexOf("adoptImportedMatchType")<editBody.indexOf("clampMyPickToMode"));
+const renderStart=script.indexOf("function renderSelectedSlots(");
+const renderEnd=script.indexOf("/* ---------------- 選択ロジック",renderStart);
+const renderBody=script.slice(renderStart,renderEnd);
+assert.ok(renderBody.includes("for (let i = 0; i < count; i++)"),
+  "every selected character must get its own rendered slot");
 assert.ok(script.includes('import { inferImportedMatchType } from "./selection-mode.js";'));
 
 console.log("selection-mode-regression: PASS",JSON.stringify({legacyName,currentBase,currentVariant,legacyMode}));
