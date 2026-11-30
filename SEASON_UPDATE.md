@@ -22,12 +22,12 @@
 - `tarots/`
   - ローカル作業用です。Gitには含めず、Firebase Hostingへ同期します。
   - 現在環境のタロットに加え、古典戦で必要な旧タロットを保持します。
-- `E:\自作ｐｙ\furutl\public\assets/`
+- `C:\Users\fragi\Desktop\doc\furuyoni-timeline\public\assets/`
   - 公開カード・タロットの実体です。
   - Gitには含めませんが、Firebase Hostingのデプロイ対象です。
-- `E:\自作ｐｙ\furutl\public\season_config.json`
+- `C:\Users\fragi\Desktop\doc\furuyoni-timeline\public\season_config.json`
   - TL側のローカル確認用フォールバックです。
-- `E:\自作ｐｙ\furutl\public\legacy_id_map.json`
+- `C:\Users\fragi\Desktop\doc\furuyoni-timeline\public\legacy_id_map.json`
   - TL側で旧投稿を復元する固定表です。
 
 ## カードの置換順
@@ -111,7 +111,7 @@ pwsh -ExecutionPolicy Bypass -File E:\furuyoni-deck-tool\tools\import_official_a
 - 公式 `tarots/` と `characters_tarot.json` を照合し、完全戦対象の `replayTarotNames` を自動更新
 - 同じシーズンの素材差し替えでも `assetVersion` を更新し、ブラウザの旧画像キャッシュを回避
 - `season_config.json` のシーズン名と旧画像フォルダ対応を更新
-- TL側の `E:\自作ｐｙ\furutl\public\season_config.json` へ設定を同期
+- TL側の `C:\Users\fragi\Desktop\doc\furuyoni-timeline\public\season_config.json` へ設定を同期
 - 固定済みの `legacy_id_map.json` をTL側へ同期
 - 新シーズン素材を `public/assets/英字フォルダ名/` へ同期
 
@@ -183,7 +183,7 @@ pwsh -ExecutionPolicy Bypass -File E:\furuyoni-deck-tool\tools\import_official_a
 
 ```powershell
 node --check E:\furuyoni-deck-tool\script.js
-node --check E:\自作ｐｙ\furutl\public\script.js
+node --check C:\Users\fragi\Desktop\doc\furuyoni-timeline\public\script.js
 node -e "JSON.parse(require('fs').readFileSync('E:/furuyoni-deck-tool/season_config.json','utf8')); JSON.parse(require('fs').readFileSync('E:/furuyoni-deck-tool/characters_tarot.json','utf8')); JSON.parse(require('fs').readFileSync('E:/furuyoni-deck-tool/legacy_id_map.json','utf8')); console.log('json ok')"
 ```
 
@@ -210,9 +210,19 @@ git -C E:\furuyoni-deck-tool push origin main
 TL:
 
 ```powershell
-Set-Location E:\自作ｐｙ\furutl
+Set-Location C:\Users\fragi\Desktop\doc\furuyoni-timeline
 npx --yes firebase-tools deploy --only hosting --project furuyoni-diary-1918f
 ```
+
+### 画像が欠けた場合の再同期
+
+現在のカード画像が表示されない場合は、`Furuyoni_RepairAndDeployAssets.bat` を実行します。
+
+- ローカルの `images/` と `tarots/` から現行定義が参照する素材だけをFirebase Hostingへ同期
+- ローカルにない現行カード画像は公式コモンズの `cards/` から補完
+- `season_config.json` と固定済み `legacy_id_map.json` をTL側へ同期
+- Firebase Hostingだけを再デプロイ
+- 既存の旧シーズン画像やカード定義は削除・変更しない
 
 ## 注意事項
 
