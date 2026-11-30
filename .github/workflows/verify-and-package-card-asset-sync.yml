@@ -51,24 +51,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build project-root-relative updater ZIP
+      - name: Verify project-root-relative update file set
         run: |
-          mkdir -p dist
-          zip -r "dist/Furuyoni_DeckTool_AssetSyncFix_20261130.zip" \
-            script.js \
-            asset-image-resolver.js \
-            season_config.json \
-            tools/card-id-season-regression.mjs \
-            tools/asset-image-fallback-regression.mjs \
-            tools/sync_current_card_assets.ps1 \
-            tools/sync_current_card_assets-regression.ps1 \
-            tools/import_official_assets.ps1 \
-            SEASON_UPDATE.md \
-            Furuyoni_RepairAndDeployAssets.bat
-          unzip -l "dist/Furuyoni_DeckTool_AssetSyncFix_20261130.zip"
+          test -f script.js
+          test -f asset-image-resolver.js
+          test -f season_config.json
+          test -f tools/sync_current_card_assets.ps1
+          test -f Furuyoni_RepairAndDeployAssets.bat
       - uses: actions/upload-artifact@v4
         with:
-          name: furuyoni-deck-tool-card-asset-sync-fix-20261130
-          path: dist/Furuyoni_DeckTool_AssetSyncFix_20261130.zip
+          name: Furuyoni_DeckTool_AssetSyncFix_20261130
+          path: |
+            script.js
+            asset-image-resolver.js
+            season_config.json
+            tools/card-id-season-regression.mjs
+            tools/asset-image-fallback-regression.mjs
+            tools/sync_current_card_assets.ps1
+            tools/sync_current_card_assets-regression.ps1
+            tools/import_official_assets.ps1
+            SEASON_UPDATE.md
+            Furuyoni_RepairAndDeployAssets.bat
           if-no-files-found: error
           retention-days: 7
