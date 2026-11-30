@@ -38,12 +38,14 @@ function extractFunction(source, name) {
   }
   throw new Error("Unclosed function " + name);
 }
-const functionSource = extractFunction(script, "storedCardPaths");
+const functionNames = ["canonicalCardAssetPath", "resolveStoredCardPath", "storedCardPaths", "fillSlotsFromPaths"];
+const functionSource = functionNames.map(name => extractFunction(script, name)).join("\n");
 const context = {
   CURRENT_SEASON: "1-2",
   LEGACY_SEASON: "10-2",
   LEGACY_CARD_PATHS: legacy.cardPaths,
   cardPathById: currentPaths,
+  deckDisplaySeason: "1-2",
   normalizeSeason(value) {
     const season = typeof value === "string" ? value.trim() : "";
     return season || "10-2";
@@ -52,14 +54,14 @@ const context = {
 vm.runInNewContext(functionSource, context);
 
 const changedCurrentPaths = [
-  "images/na_04_tokoyo_o_n_2.png",     // 跳ね兎
-  "images/na_04_tokoyo_o_n_3.png",     // 雅打ち
-  "images/na_04_tokoyo_a2_n_3.png",    // 畏掠め
-  "images/na_05_oboro_o_n_4.png",      // 斬撃乱舞
-  "images/na_05_oboro_o_n_5.png",      // 忍歩
-  "images/na_05_oboro_o_n_6.png",      // 誘導
-  "images/na_05_oboro_a1_n_4.png",     // 不意打ち
-  "images/na_08_hagane_a1_n_7.png"     // 旋回起
+  "images/na_04_tokoyo_o_n_2.png",
+  "images/na_04_tokoyo_o_n_3.png",
+  "images/na_04_tokoyo_a2_n_3.png",
+  "images/na_05_oboro_o_n_4.png",
+  "images/na_05_oboro_o_n_5.png",
+  "images/na_05_oboro_o_n_6.png",
+  "images/na_05_oboro_a1_n_4.png",
+  "images/na_08_hagane_a1_n_7.png"
 ];
 for (const path of changedCurrentPaths) {
   const id = currentPaths.indexOf(path);
@@ -69,21 +71,42 @@ for (const path of changedCurrentPaths) {
 }
 
 const oboroCurrentId = currentPaths.indexOf("images/na_05_oboro_o_n_4.png");
-assert.equal(legacy.cardPaths[oboroCurrentId], "images/na_05_oboro_o_n_3.png",
-  "fixture must expose the old/current index mismatch for Oboro");
+assert.equal(legacy.cardPaths[oboroCurrentId], "images/na_05_oboro_o_n_3.png");
 assert.deepEqual(
   Array.from(context.storedCardPaths({season:"10-2",cardIds:[oboroCurrentId]})),
-  [legacy.cardPaths[oboroCurrentId]],
-  "old season records must keep the immutable legacy map"
+  [legacy.cardPaths[oboroCurrentId]]
 );
 assert.deepEqual(
   Array.from(context.storedCardPaths({cardIds:[oboroCurrentId]})),
-  [legacy.cardPaths[oboroCurrentId]],
-  "records without a season must retain legacy fallback"
+  [legacy.cardPaths[oboroCurrentId]]
+);
+
+const saineOldPath = "images/na_02_saine_o_n_1_s6_2.png";
+const saineOldId = legacy.cardPaths.indexOf(saineOldPath);
+assert.ok(saineOldId >= 0);
+const saineCurrentPath = currentPaths[saineOldId];
+assert.equal(saineCurrentPath, "images/na_02_saine_o_n_1.png");
+assert.deepEqual(
+  Array.from(context.storedCardPaths({season:"1-2",cardIds:[saineOldId],cardPaths:[saineOldPath]})),
+  [saineCurrentPath]
 );
 assert.deepEqual(
-  Array.from(context.storedCardPaths({season:"1-2",cardIds:[oboroCurrentId],cardPaths:["images/na_05_oboro_o_n_4.png"]})),
-  ["images/na_05_oboro_o_n_4.png"],
-  "explicit stored paths must take precedence over numeric IDs"
+  Array.from(context.storedCardPaths({season:"1-2",cardPaths:[saineOldPath]})),
+  [saineCurrentPath]
 );
+assert.deepEqual(
+  Array.from(context.storedCardPaths({season:"10-2",cardIds:[saineOldId],cardPaths:[saineOldPath]})),
+  [saineOldPath]
+);
+
+const currentSaineId = currentPaths.indexOf("images/na_02_saine_o_n_1.png");
+assert.deepEqual(
+  Array.from(context.storedCardPaths({season:"1-2",cardIds:[currentSaineId],cardPaths:["images/na_02_saine_o_n_1.png"]})),
+  ["images/na_02_saine_o_n_1.png"]
+);
+
+const slots = Array(10).fill(null);
+context.fillSlotsFromPaths(slots, [saineOldPath], [saineOldId], "1-2");
+assert.deepEqual(slots.slice(0,1), [saineCurrentPath]);
+
 console.log("card-id-season-regression: PASS");
