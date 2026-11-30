@@ -539,7 +539,11 @@ function storedCardPaths(play){
     return play.cardPaths.slice(0, 10).map(path => typeof path === "string" ? path : "");
   }
   const ids = Array.isArray(play?.cardIds) ? play.cardIds : [];
-  const lookup = LEGACY_CARD_PATHS.length ? LEGACY_CARD_PATHS : cardPathById;
+  const season = normalizeSeason(play?.season);
+  const isReplaySeason = season === CURRENT_SEASON || season === "再演";
+  const lookup = isReplaySeason && cardPathById.length
+    ? cardPathById
+    : (LEGACY_CARD_PATHS.length ? LEGACY_CARD_PATHS : cardPathById);
   return ids.slice(0, 10).map(id => {
     if (typeof id !== "number" || id < 0) return "";
     return lookup[id] || "";
