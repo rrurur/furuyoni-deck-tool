@@ -65,7 +65,7 @@ const firestoreReadCache = new Map();
    - 次シーズン更新時は season_config.json と SEASON_UPDATE.md を確認
 ========================================================= */
 const DEFAULT_SEASON_CONFIG = Object.freeze({
-  assetVersion: "20260606-4",
+  assetVersion: "20261130-yatsuha-aa1-fix-01",
   currentSeason: "再演",
   legacySeason: "10-2",
   pastSeasons: ["10-2", "10-1", "10-0"],
@@ -111,7 +111,8 @@ const DEFAULT_SEASON_CONFIG = Object.freeze({
     "yukihi_a1",
     "yurina",
     "yurina_a1",
-    "yurina_a2"
+    "yurina_a2",
+    "yatsuha_aa1"
   ],
   matchTypes: ["complete", "origin", "classic"],
   matchTypeLabels: {
