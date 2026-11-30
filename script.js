@@ -20,6 +20,7 @@ import {
   updateDoc,
   collection,
   getDocs,
+  onSnapshot,
   query,
   where,
   orderBy,
@@ -349,6 +350,9 @@ const oppDeckSlots = Array(10).fill(null);
 
 let recordKind = "win"; // win / loss / other
 let userPlays = []; // 数値IDは旧互換用。新規保存ではカードパス・メガミ内部名も保持する。
+let userPlaysLiveUnsubscribe = null;
+let userPlaysLiveUid = "";
+let userPlaysLiveGeneration = 0;
 
 // ---- 履歴ホバー/編集 ----
 let editingPlayId = null;  // nullなら通常、セットされている間は「保存」で上書き
@@ -1361,6 +1365,7 @@ async function initAuth(){
     authReady=false;
     if(elSaveBtn)elSaveBtn.disabled=true;
     if(elLoginBtn)elLoginBtn.disabled=true;
+    stopUserPlaysLiveSync();
     steamReplayMonitor?.accountChanged(null);
     userPlays=[];
     mySelected=[];
@@ -1405,6 +1410,7 @@ async function initAuth(){
       authReady=true;
       renderAll();
       if(isCloudUser(user)){
+        startUserPlaysLiveSync(user.uid);
         persistMatchAndMyPicks();
         setupReplayMigrationTestControl();
         await steamReplayMonitor?.accountChanged(user.uid);
@@ -2509,6 +2515,61 @@ async function fetchAutoReplayRows(excludeUid=""){
   }
   return Array.from(byId.values());
 }
+function stopUserPlaysLiveSync(){
+  userPlaysLiveGeneration++;
+  if(userPlaysLiveUnsubscribe){
+    userPlaysLiveUnsubscribe();
+    userPlaysLiveUnsubscribe=null;
+  }
+  userPlaysLiveUid="";
+}
+
+function startUserPlaysLiveSync(uid){
+  if(!uid || userPlaysLiveUid===uid) return;
+  stopUserPlaysLiveSync();
+  userPlaysLiveUid=uid;
+  const generation=userPlaysLiveGeneration;
+  const active=()=>userPlaysLiveGeneration===generation
+    && userPlaysLiveUid===uid
+    && isCloudUser(auth.currentUser)
+    && auth.currentUser.uid===uid;
+  const applySnapshot=snapshot=>{
+    if(!active()) return;
+    const user=auth.currentUser;
+    userPlays=sortHistoryRowsDesc(deckRowsFromSnapshot(snapshot))
+      .filter(play=>canModifyPlay(play,user));
+    clearFirestoreReadCache();
+    renderRightStatsAndHistory();
+  };
+  const attach=(targetQuery,allowIndexFallback)=>{
+    userPlaysLiveUnsubscribe=onSnapshot(targetQuery,applySnapshot,error=>{
+      if(!active()) return;
+      if(allowIndexFallback && isMissingFirestoreIndexError(error)){
+        console.warn("owner history live sync fallback:",error?.code||error);
+        if(userPlaysLiveUnsubscribe){
+          userPlaysLiveUnsubscribe();
+          userPlaysLiveUnsubscribe=null;
+        }
+        attach(
+          query(collection(db,"decks"),where("ownerUid","==",uid),limit(HISTORY_FETCH_LIMIT)),
+          false
+        );
+        return;
+      }
+      console.warn("history live sync skipped:",error?.code||error);
+    });
+  };
+  attach(
+    query(
+      collection(db,"decks"),
+      where("ownerUid","==",uid),
+      orderBy("createdAtMs","desc"),
+      limit(HISTORY_FETCH_LIMIT)
+    ),
+    true
+  );
+}
+
 async function refreshUserPlays(){
   const u=auth.currentUser;
   const uid=isCloudUser(u)?u.uid:"";
