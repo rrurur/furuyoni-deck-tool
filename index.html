@@ -271,13 +271,6 @@
     font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;
   }
   .replayAttachBtn:hover{ background:#394957; }
-  #steamReplayBridgeLink{
-    display:inline-flex;align-items:center;justify-content:center;
-    padding:8px 10px;border:1px solid #8aa4bd;border-radius:6px;
-    background:#f4f8fc;color:#244a69;font-size:12px;
-    text-decoration:none;white-space:nowrap;
-  }
-  #steamReplayBridgeLink:hover{background:#e8f1f8;}
 
 .seg3{
     display:inline-flex;
@@ -564,9 +557,7 @@
       <input id="replayFile" type="file" accept=".reply,application/octet-stream" hidden>
       <button id="replayPreviewBtn" type="button" hidden>リプレイ</button>
       <button id="saveBtn" type="button">保存</button>
-      <button id="steamAutoSaveBtn" type="button" hidden disabled>自動保存</button>
-      <a id="steamReplayBridgeLink" hidden href="./steam-replay-folder-bridge.bat?v=20261130-no-hover-text-01" download
->Steamフォルダー補助</a>
+      <button id="steamLinkBtn" type="button" hidden disabled>Steam連携</button>
       <button id="replayGzipMigrateBtn" type="button" hidden>保存済み旧リプレイをすべて整理</button>
       <span id="replayGzipMigrateState" hidden></span>
       <span id="saveStatus" aria-live="polite"></span>
