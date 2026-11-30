@@ -39,7 +39,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
 import { firebaseConfig, appCheckConfig } from "./firebaseConfig.js";
-import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js";
+import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js?v=20261130-yatsuha-aa1-01";
 import {
   encodeReplayForStorage,
   decodeStoredReplayBytes,
@@ -109,6 +109,9 @@ const DEFAULT_SEASON_CONFIG = Object.freeze({
     "tokoyo_a2",
     "yukihi_a",
     "yukihi_a1",
+    "yatsuha",
+    "yatsuha_a1",
+    "yatsuha_aa1",
     "yurina",
     "yurina_a1",
     "yurina_a2",
@@ -449,13 +452,13 @@ function isReplayTarot(tarot){
   return replayTarotNameSet.has(String(tarot?.name || ""));
 }
 function isReplayOriginTarot(tarot){
-  return isReplayTarot(tarot) && !String(tarot?.name || "").match(/_a[12]$/);
+  return isReplayTarot(tarot) && !String(tarot?.name || "").match(/_(?:a[12]|aa1)$/);
 }
 function tarotVariantOrder(name){
   const s = String(name || "");
   if (!s.includes("_")) return 0;
   if (s.endsWith("_a1")) return 1;
-  if (s.endsWith("_a2")) return 2;
+  if (s.endsWith("_a2") || s.endsWith("_aa1")) return 2;
   return 3;
 }
 function compareTarots(a, b){
