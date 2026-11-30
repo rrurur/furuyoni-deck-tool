@@ -1,0 +1,56 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+
+const source=fs.readFileSync(new URL("../asset-image-resolver.js",import.meta.url),"utf8");
+const resolver=await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+const config={
+  assetBaseUrl:"https://furuyoni-diary-1918f.web.app/assets",
+  currentSeason:"1-2",
+  legacySeason:"10-2",
+  currentAssetFolder:"replay",
+  assetFoldersBySeason:{"再演":"replay","10-2":"s10-2"},
+  assetVersion:"20261109-s1-2-utsuro-a1",
+  imageFoldersBySeason:{"10-2":"images_10-2"},
+  legacyImageFolder:"images_10-2"
+};
+
+const cardPath="images/na_22_renri_o_n_1.png";
+const tarotPath="tarots/tarot_22.png";
+const expectedCard=[
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_22_renri_o_n_1.png?v=20261109-s1-2-utsuro-a1",
+  "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_22_renri_o_n_1.png"
+];
+const expectedTarot=[
+  "https://furuyoni-diary-1918f.web.app/assets/replay/tarots/tarot_22.png?v=20261109-s1-2-utsuro-a1",
+  "https://furuyoni-diary-1918f.web.app/assets/s10-2/tarots/tarot_22.png"
+];
+assert.deepEqual(resolver.assetImageCandidates(cardPath,"1-2",config),expectedCard);
+assert.deepEqual(resolver.assetImageCandidates(tarotPath,"1-2",config),expectedTarot);
+assert.deepEqual(
+  resolver.assetImageCandidates(cardPath,"10-2",config),
+  [expectedCard[1],expectedCard[0]]
+);
+
+const img={src:"",onerror:null,removeAttribute(name){if(name==="src")this.src="";}};
+resolver.applyAssetImageFallback(img,cardPath,"1-2",config);
+assert.equal(img.src,expectedCard[0]);
+img.onerror();
+assert.equal(img.src,expectedCard[1]);
+img.onerror();
+assert.equal(img.onerror,null);
+
+const attempts=[];
+const loaded=await resolver.loadAssetImageFallback(cardPath,"1-2",config,async url=>{
+  attempts.push(url);
+  if(url===expectedCard[0]) throw new Error("archived asset not in current folder");
+  return {src:url};
+});
+assert.deepEqual(attempts,expectedCard);
+assert.equal(loaded.src,expectedCard[1]);
+
+const noAssetConfig={...config,assetBaseUrl:""};
+assert.deepEqual(
+  resolver.assetImageCandidates(cardPath,"10-2",noAssetConfig),
+  ["images_10-2/na_22_renri_o_n_1.png"]
+);
+console.log("asset-image-fallback-regression: PASS");
