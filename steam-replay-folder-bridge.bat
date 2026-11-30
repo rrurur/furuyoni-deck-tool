@@ -70,7 +70,15 @@ $profile = [Environment]::GetFolderPath('UserProfile')
 Add-ExistingPath -List $sourceCandidates -Value (Join-Path $profile 'AppData\LocalLow\Furuyoni\replay')
 Add-ExistingPath -List $sourceCandidates -Value (Join-Path $profile 'Documents\Furuyoni Digital Demo\replay')
 
-$source = $sourceCandidates | Select-Object -First 1
+$rankedCandidates = foreach ($candidatePath in $sourceCandidates) {
+    $candidateFiles = @(Get-ChildItem -LiteralPath $candidatePath -Filter '*.reply' -File -Force -ErrorAction SilentlyContinue)
+    $latestWrite = [DateTime]::MinValue
+    if ($candidateFiles.Count -gt 0) {
+        $latestWrite = ($candidateFiles | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum
+    }
+    [pscustomobject]@{ Path = $candidatePath; Count = $candidateFiles.Count; Latest = $latestWrite }
+}
+$source = ($rankedCandidates | Sort-Object -Property @{ Expression = 'Count'; Descending = $true }, @{ Expression = 'Latest'; Descending = $true } | Select-Object -First 1).Path
 if (-not $source) {
     Add-Type -AssemblyName System.Windows.Forms
     $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
@@ -122,7 +130,7 @@ while ($true) {
     try {
         $files = Get-ChildItem -LiteralPath $source -Filter '*.reply' -File -Force -ErrorAction Stop
         foreach ($file in $files) {
-            if ($file.LastWriteTimeUtc -le $startedAt) { continue }
+            if ($file.Length -le 0 -or $file.LastWriteTimeUtc -le $startedAt) { continue }
             $signature = '{0}:{1}' -f $file.Length, $file.LastWriteTimeUtc.Ticks
             $key = $file.FullName
             if (-not $seen.ContainsKey($key) -or $seen[$key].Signature -ne $signature) {
