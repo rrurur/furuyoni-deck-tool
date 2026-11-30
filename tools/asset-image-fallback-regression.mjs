@@ -28,11 +28,11 @@ assert.ok(checkedAssetPaths>=600,"expected all current character portraits and c
 const cardPath="images/na_22_renri_o_n_1.png";
 const tarotPath="tarots/tarot_22.png";
 const expectedCard=[
-  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_22_renri_o_n_1.png?v=20261109-s1-2-utsuro-a1",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_22_renri_o_n_1.png?v=20261130-card-assets-sync-02",
   "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_22_renri_o_n_1.png"
 ];
 const expectedTarot=[
-  "https://furuyoni-diary-1918f.web.app/assets/replay/tarots/tarot_22.png?v=20261109-s1-2-utsuro-a1",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/tarots/tarot_22.png?v=20261130-card-assets-sync-02",
   "https://furuyoni-diary-1918f.web.app/assets/s10-2/tarots/tarot_22.png"
 ];
 assert.deepEqual(resolver.assetImageCandidates(cardPath,"1-2",config),expectedCard);
