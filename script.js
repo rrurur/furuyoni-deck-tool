@@ -109,6 +109,7 @@ const DEFAULT_SEASON_CONFIG = Object.freeze({
     "tokoyo_a2",
     "yukihi_a",
     "yukihi_a1",
+    "yatsuha_aa1",
     "yurina",
     "yurina_a1",
     "yurina_a2"
