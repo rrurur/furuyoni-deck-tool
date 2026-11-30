@@ -60,11 +60,14 @@ async function storeOp(uid,action,value){
 }
 export function createSteamReplayMonitor({button,getUid,save,afterSave,report=console.warn}){
   let uid=null,config=null,timer=null,generation=0,busy=false,observed=new Map(),retry=new Map(),lastError="";
+  const bridgeLink=document.getElementById("steamReplayBridgeLink");
+  const isWindows=/Win/i.test(navigator.userAgentData?.platform||navigator.platform||"");
   const supported=typeof window.showDirectoryPicker==="function" && !!navigator.locks && !!window.indexedDB;
   const lock=(id,callback)=>navigator.locks.request("furuyoni-steam:"+id,callback);
   const stop=()=>{generation++;clearTimeout(timer);timer=null;observed.clear();retry.clear();};
   const paint=()=>{
     button.hidden=!supported;
+    if(bridgeLink)bridgeLink.hidden=!supported||!isWindows;
     button.disabled=!uid;
     button.textContent=timer!==null||busy&&config?"自動保存停止":config?"自動保存を再開":"自動保存";
     button.title=lastError ? "自動保存エラー（再試行します）: "+lastError : "新規Steam対戦をログイン中のアカウントの公開履歴へ自動保存";
