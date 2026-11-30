@@ -1,34 +1,56 @@
 @echo off
-setlocal
+setlocal EnableExtensions
+
+if /i not "%~1"=="--run" (
+  start "Furuyoni Asset Repair" "%ComSpec%" /k ""%~f0" --run"
+  exit /b
+)
+shift
+
 set "ROOT=%~dp0"
 set "TIMELINE_ROOT=C:\Users\fragi\Desktop\doc\furuyoni-timeline"
 set "COMMONS_ROOT=C:\Users\fragi\Desktop\furuyoni_commons_re\furuyoni_re"
 
-echo [1/2] 現行カード画像とタロット画像をFirebase公開フォルダへ同期します。
-pwsh -NoProfile -ExecutionPolicy Bypass -File "%ROOT%tools\sync_current_card_assets.ps1" -RepoRoot "%ROOT%" -TimelineRoot "%TIMELINE_ROOT%" -CommonsRoot "%COMMONS_ROOT%"
+echo.
+echo ==============================================
+echo Furuyoni current asset repair
+echo ==============================================
+echo [1/2] Current cards and tarot images are synchronized.
+echo.
+
+if not exist "%ROOT%tools\sync_current_card_assets.ps1" (
+  echo ERROR: tools\sync_current_card_assets.ps1 was not found.
+  goto failed
+)
+if not exist "%TIMELINE_ROOT%\firebase.json" (
+  echo ERROR: Timeline project was not found: %TIMELINE_ROOT%
+  goto failed
+)
+if not exist "%COMMONS_ROOT%\tarots" (
+  echo ERROR: Official Commons tarots folder was not found: %COMMONS_ROOT%\tarots
+  goto failed
+)
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT%tools\sync_current_card_assets.ps1" -RepoRoot "%ROOT%" -TimelineRoot "%TIMELINE_ROOT%" -CommonsRoot "%COMMONS_ROOT%"
 if errorlevel 1 goto failed
 
-if not exist "%TIMELINE_ROOT%\firebase.json" (
-  echo Firebaseプロジェクトが見つかりません: %TIMELINE_ROOT%
-  goto failed
-)
-
-echo [2/2] Firebase Hostingだけを再デプロイします。
+echo.
+echo [2/2] Deploying Firebase Hosting only.
 pushd "%TIMELINE_ROOT%"
 call npx --yes firebase-tools deploy --only hosting --project furuyoni-diary-1918f --non-interactive
-if errorlevel 1 (
-  popd
-  goto failed
-)
+set "DEPLOY_RESULT=%ERRORLEVEL%"
 popd
+if not "%DEPLOY_RESULT%"=="0" goto failed
 
 echo.
-echo カード画像の同期とFirebase Hostingの再デプロイが完了しました。
+echo SUCCESS: assets synchronized and Firebase Hosting deployed.
+echo This command window will remain open. Type EXIT when finished.
 pause
 exit /b 0
 
 :failed
 echo.
-echo 処理を中止しました。上に表示された不足ファイルまたはエラーを確認してください。
+echo ERROR: Asset repair/deploy did not complete.
+echo Review the error above. This command window will remain open.
 pause
 exit /b 1
