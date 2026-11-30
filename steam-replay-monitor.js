@@ -70,7 +70,7 @@ export function createSteamReplayMonitor({button,getUid,save,afterSave,report=co
     if(bridgeLink)bridgeLink.hidden=!supported||!isWindows;
     button.disabled=!uid;
     button.textContent=timer!==null||busy&&config?"自動保存停止":config?"自動保存を再開":"自動保存";
-    button.title=lastError ? "自動保存エラー（再試行します）: "+lastError : "新規Steam対戦をログイン中のアカウントの公開履歴へ自動保存";
+
   };
   function active(id,gen){return uid===id && getUid()===id && generation===gen;}
   function schedule(gen,delay=10000){
