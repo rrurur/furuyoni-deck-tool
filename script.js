@@ -51,7 +51,7 @@ import {
   loadAssetImageFallback
 } from "./asset-image-resolver.js";
 import { inferImportedMatchType } from "./selection-mode.js";
-import { createSteamReplayMonitor, completedReply, buildAutoReplayPayload, sameReplayRecord } from "./steam-replay-monitor.js?v=20261130-steam-link-01";
+import { createSteamReplayMonitor, completedReply, buildAutoReplayPayload, sameReplayRecord } from "./steam-replay-monitor.js?v=20261130-steam-link-02";
 
 /* （未使用でもOK：将来の保存先用） */
 const baseFolder = "S10-1";
@@ -2121,7 +2121,7 @@ function setupSteamReplayMonitor(){
     button,
     downloadBridge:()=>{
       const link=document.createElement("a");
-      link.href=new URL("./steam-replay-folder-bridge.bat?v=20261130-steam-link-01",window.location.href).href;
+      link.href=new URL("./steam-replay-folder-bridge.bat?v=20261130-steam-link-02",window.location.href).href;
       link.download="Furuyoni_SteamReplayBridge.bat";
       document.body.appendChild(link);link.click();link.remove();
     },
