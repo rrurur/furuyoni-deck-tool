@@ -14,7 +14,7 @@ export function sameReplayRecord(row,payload){
   return Number(row.replayTimeMs)===payload.replayTimeMs && row.resultType===payload.resultType
     && same(row.myTarotNames,payload.myTarotNames) && same(row.oppTarotNames,payload.oppTarotNames)
     && same(row.cardPaths,payload.cardPaths) && same(row.oppCardPaths,payload.oppCardPaths)
-    && Number(row.replayChunkCount)>0;
+    && (Number(row.replayChunkCount)>0 || !!row.replayPath);
 }
 export function buildAutoReplayPayload(imported,{season,matchType,resultType,replayTimeMs,tarotIndexByName,cardIdByPath}){
   const names=(value,minimum,maximum)=>{
