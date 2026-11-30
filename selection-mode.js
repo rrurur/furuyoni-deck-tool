@@ -7,7 +7,7 @@ export function inferImportedMatchType(currentType, tarotNames, replayTarotNames
   if(names.some(name=>!replaySet.has(name))) return "classic";
 
   const originSet=new Set(Array.isArray(originTarotNames)?originTarotNames:[]);
-  if(names.some(name=>!originSet.has(name))) return "complete";
+  if(currentType==="origin" && names.some(name=>!originSet.has(name))) return "complete";
 
   return currentType;
 }
