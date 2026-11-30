@@ -9,7 +9,7 @@ const config={
   legacySeason:"10-2",
   currentAssetFolder:"replay",
   assetFoldersBySeason:{"再演":"replay","10-2":"s10-2"},
-  assetVersion:"20261130-card-assets-sync-02",
+  assetVersion:"20261130-yatsuha-aa1-fix-01",
   imageFoldersBySeason:{"10-2":"images_10-2"},
   legacyImageFolder:"images_10-2"
 };
@@ -28,11 +28,11 @@ assert.ok(checkedAssetPaths>=600,"expected all current character portraits and c
 const cardPath="images/na_22_renri_o_n_1.png";
 const tarotPath="tarots/tarot_22.png";
 const expectedCard=[
-  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_22_renri_o_n_1.png?v=20261130-card-assets-sync-02",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_22_renri_o_n_1.png?v=20261130-yatsuha-aa1-fix-01",
   "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_22_renri_o_n_1.png"
 ];
 const expectedTarot=[
-  "https://furuyoni-diary-1918f.web.app/assets/replay/tarots/tarot_22.png?v=20261130-card-assets-sync-02",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/tarots/tarot_22.png?v=20261130-yatsuha-aa1-fix-01",
   "https://furuyoni-diary-1918f.web.app/assets/s10-2/tarots/tarot_22.png"
 ];
 assert.deepEqual(resolver.assetImageCandidates(cardPath,"1-2",config),expectedCard);
@@ -45,20 +45,20 @@ assert.deepEqual(
 
 const oldSainePath="images/na_02_saine_o_n_1_s6_2.png";
 assert.deepEqual(resolver.assetImageCandidates(oldSainePath,"1-2",config),[
-  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1_s6_2.png?v=20261130-card-assets-sync-02",
-  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1.png?v=20261130-card-assets-sync-02",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1_s6_2.png?v=20261130-yatsuha-aa1-fix-01",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1.png?v=20261130-yatsuha-aa1-fix-01",
   "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_02_saine_o_n_1_s6_2.png",
   "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_02_saine_o_n_1.png"
 ]);
 assert.deepEqual(resolver.assetImageCandidates(oldSainePath,"10-2",config),[
   "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_02_saine_o_n_1_s6_2.png",
   "https://furuyoni-diary-1918f.web.app/assets/s10-2/images/na_02_saine_o_n_1.png",
-  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1_s6_2.png?v=20261130-card-assets-sync-02",
-  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1.png?v=20261130-card-assets-sync-02"
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1_s6_2.png?v=20261130-yatsuha-aa1-fix-01",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_o_n_1.png?v=20261130-yatsuha-aa1-fix-01"
 ]);
 assert.deepEqual(resolver.assetImageCandidates("images/na_02_saine_a1_n_1_rework.png","1-2",config).slice(0,2),[
-  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_a1_n_1_rework.png?v=20261130-card-assets-sync-02",
-  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_a1_n_1.png?v=20261130-card-assets-sync-02"
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_a1_n_1_rework.png?v=20261130-yatsuha-aa1-fix-01",
+  "https://furuyoni-diary-1918f.web.app/assets/replay/images/na_02_saine_a1_n_1.png?v=20261130-yatsuha-aa1-fix-01"
 ]);
 
 const img={src:"",onerror:null,removeAttribute(name){if(name==="src")this.src="";}};
