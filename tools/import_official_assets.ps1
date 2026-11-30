@@ -5,7 +5,7 @@ param(
   [string]$ArchiveSeason = "",
   [string]$ArchiveImageFolder = "",
   [string]$ArchiveTarotFolder = "",
-  [string]$TimelinePublicDir = "E:\自作ｐｙ\furutl\public",
+  [string]$TimelinePublicDir = "C:\Users\fragi\Desktop\doc\furuyoni-timeline\public",
   [string]$NewAssetFolder = "",
   [switch]$PlanOnly,
   [switch]$SkipArchive,
