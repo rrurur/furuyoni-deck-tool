@@ -2,11 +2,34 @@ function uniqueNonEmpty(values){
   return [...new Set((values||[]).filter(value=>typeof value==="string"&&value.trim()))];
 }
 
+function assetPathVariants(assetPath){
+  const path=String(assetPath||"").replace(/^\.\//,"");
+  if(!path) return [];
+  const slash=path.lastIndexOf("/");
+  const directory=slash>=0?path.slice(0,slash+1):"";
+  const leaf=slash>=0?path.slice(slash+1):path;
+  const dot=leaf.lastIndexOf(".");
+  if(dot<=0) return [path];
+  const stem=leaf.slice(0,dot);
+  const extension=leaf.slice(dot);
+  const withoutRework=stem.replace(/_rework$/i,"");
+  const withoutSeason=stem.replace(/_s\d+(?:_\d+)?$/i,"");
+  const withoutBoth=withoutRework.replace(/_s\d+(?:_\d+)?$/i,"");
+  const withoutBothReverse=withoutSeason.replace(/_rework$/i,"");
+  return uniqueNonEmpty([
+    path,
+    ...[withoutRework,withoutSeason,withoutBoth,withoutBothReverse]
+      .filter(value=>value!==stem)
+      .map(value=>directory+value+extension)
+  ]);
+}
+
 export function assetImageCandidates(assetPath, season, config){
   const path=String(assetPath||"").replace(/^\.\//,"");
   if(!path) return [];
   if(/^https?:\/\//i.test(path)) return [path];
 
+  const variants=assetPathVariants(path);
   const baseUrl=String(config?.assetBaseUrl||"").replace(/\/+$/,"");
   const currentSeason=String(config?.currentSeason||"");
   const requestedSeason=String(season||currentSeason);
@@ -22,20 +45,22 @@ export function assetImageCandidates(assetPath, season, config){
       currentFolder,
       ...Object.values(foldersBySeason)
     ]);
-    return folders.map(folder=>{
-      const url=`${baseUrl}/${folder}/${path}`;
+    return folders.flatMap(folder=>variants.map(variant=>{
+      const url=`${baseUrl}/${folder}/${variant}`;
       return folder===currentFolder && config?.assetVersion
         ? `${url}?v=${encodeURIComponent(config.assetVersion)}`
         : url;
-    });
+    }));
   }
 
   if(path.startsWith("images/")){
     const legacyFolder=config?.imageFoldersBySeason?.[requestedSeason]
       || (requestedSeason!==currentSeason ? config?.legacyImageFolder : "");
-    if(legacyFolder) return [path.replace(/^images\//,`${legacyFolder}/`)];
+    if(legacyFolder){
+      return uniqueNonEmpty(variants.map(variant=>variant.replace(/^images\//,`${legacyFolder}/`)));
+    }
   }
-  return [path];
+  return variants;
 }
 
 export function applyAssetImageFallback(img, assetPath, season, config){
