@@ -14,7 +14,7 @@ const CHAR_ID_TO_BASE = {
   1:"yurina",2:"saine",3:"himika",4:"tokoyo",5:"oboro",6:"yukihi_a",7:"shinra",8:"hagane",
   9:"chikage",10:"kururu",11:"thallya",12:"raira",13:"utsuro",14:"honoka",15:"korunu",16:"yatsuha",
   17:"hatsumi",18:"mizuki",19:"megumi",20:"kanawe",21:"kamuwi",22:"renri",23:"akina",24:"shisui",
-  25:"misora",26:"innealra_nornir_1"
+  25:"misora",26:"innealra_nornir_1",104:"tokoyo_a1"
 };
 
 class MsgpackReader {
@@ -71,13 +71,37 @@ export function decodeReply(buffer){
   return data;
 }
 
-function cardCodeToPath(code){
+function buildCardAssetIndex(tarotData){
+  const paths=new Set();
+  const versionedFallbacks=new Map();
+  for(const tarot of tarotData||[]){
+    for(const path of tarot?.cards||[]){
+      if(typeof path!=="string" || !path) continue;
+      paths.add(path);
+      const base=path.replace(/_s\d+(?:_\d+)?(?=\.png$)/i,"");
+      if(!versionedFallbacks.has(base) || path===base){
+        versionedFallbacks.set(base,path);
+      }
+    }
+  }
+  return {paths,versionedFallbacks};
+}
+function resolveCardAssetPath(path,assetIndex){
+  if(!assetIndex) return path;
+  if(assetIndex.paths.has(path)) return path;
+  const base=path.replace(/_s\d+(?:_\d+)?(?=\.png$)/i,"");
+  if(assetIndex.paths.has(base)) return base;
+  return assetIndex.versionedFallbacks.get(base) || path;
+}
+function cardCodeToPath(code,assetIndex){
   if(!code) return "";
-  let s=String(code).trim().toLowerCase().replaceAll("-","_");
-  if(s.startsWith("re_")) return `images/na_${s.slice(3)}.png`;
+  const s=String(code).trim().toLowerCase().replaceAll("-","_");
+  if(s.startsWith("re_")){
+    return resolveCardAssetPath(`images/na_${s.slice(3)}.png`,assetIndex);
+  }
   const base=s.replace(/_s\d+(?:_\d+)?$/i,"");
   if(LEGACY_TO_CURRENT_ASSET[base]) return `images/${LEGACY_TO_CURRENT_ASSET[base]}.png`;
-  return `images/${s}.png`;
+  return resolveCardAssetPath(`images/${s}.png`,assetIndex);
 }
 
 function firstGameState(data){
@@ -87,7 +111,7 @@ function firstGameState(data){
   return null;
 }
 
-function playerDeckPaths(data, playerId){
+function playerDeckPaths(data, playerId, assetIndex){
   const init=data?.InitData||{};
   const all=init.AllCardsData||{};
   const normalZones=new Set(), specialZones=new Set();
@@ -102,7 +126,7 @@ function playerDeckPaths(data, playerId){
   for(const card of gs.CardsStatus||[]){
     if(Number(card.OwnerId)!==Number(playerId)) continue;
     const code=all[String(card.ID)] ?? all[card.ID] ?? all[String(card.CardTextId)] ?? all[card.CardTextId];
-    const path=cardCodeToPath(code);
+    const path=cardCodeToPath(code,assetIndex);
     if(!path) continue;
     const zone=Number(card.Zone);
     if(normalZones.has(zone) && Number(card.Type)===1) normals.push(path);
@@ -169,8 +193,9 @@ function tarotNamesForIds(ids,deckPaths,tarotData){
 export function extractReplayFormData(data, tarotData){
   const localId=Number(data?.LocalPlayerId)||1;
   const oppId=localId===1?2:1;
-  const myDeckPaths=playerDeckPaths(data,localId);
-  const oppDeckPaths=playerDeckPaths(data,oppId);
+  const assetIndex=buildCardAssetIndex(tarotData);
+  const myDeckPaths=playerDeckPaths(data,localId,assetIndex);
+  const oppDeckPaths=playerDeckPaths(data,oppId,assetIndex);
   const mySelection=orderedCharSelection(data,localId,true);
   const oppSelection=orderedCharSelection(data,oppId,false);
 
