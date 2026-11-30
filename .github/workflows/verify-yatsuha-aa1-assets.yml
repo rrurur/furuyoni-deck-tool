@@ -62,6 +62,9 @@ jobs:
         shell: pwsh
         run: |
           $bat = Get-Content -LiteralPath "Furuyoni_RepairAndDeployAssets.bat" -Raw
-          if ($bat -notmatch '(?i)cmd(?:\.exe)?\s+/k' -or $bat -notmatch '(?i)powershell\.exe' -or $bat -notmatch '(?im)^pause\s*$') {
+          if ($bat -notmatch '(?i)(?:cmd(?:\.exe)?|%ComSpec%)"?\s+/k' -or $bat -notmatch '(?i)powershell\.exe' -or $bat -notmatch '(?im)^pause\s*
+            throw "Repair BAT must keep the console open and use Windows PowerShell."
+          }
+) {
             throw "Repair BAT must keep the console open and use Windows PowerShell."
           }
