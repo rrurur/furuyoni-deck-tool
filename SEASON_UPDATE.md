@@ -108,6 +108,8 @@ pwsh -ExecutionPolicy Bypass -File E:\furuyoni-deck-tool\tools\import_official_a
   - 例: `_s8` 付きの公開名を、公式の接尾辞なし画像から作成
 - 公式タロット名を公開側の短い名前へ変換
   - 例: `tarot_19_megumi_a1.png` → `tarot_19_a1.png`
+  - AA形式も区別して変換: `tarot_16_yatsuha_aa1.png` → `tarot_16_aa1.png`（`_aa1` を `_a1` や通常版へ縮約しない）
+  - 変換処理は `tools/tarot-asset-names.ps1` を共通利用する
 - 公式 `tarots/` と `characters_tarot.json` を照合し、完全戦対象の `replayTarotNames` を自動更新
 - 同じシーズンの素材差し替えでも `assetVersion` を更新し、ブラウザの旧画像キャッシュを回避
 - `season_config.json` のシーズン名と旧画像フォルダ対応を更新
