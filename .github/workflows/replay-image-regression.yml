@@ -6,6 +6,8 @@ on:
       - "replay-import.js"
       - "asset-image-resolver.js"
       - "script.js"
+      - "history-chart-range.js"
+      - "tools/history_chart_range_regression.mjs"
       - "tools/replay_import_shared_card_regression.mjs"
       - ".github/workflows/replay-image-regression.yml"
 jobs:
@@ -23,3 +25,6 @@ jobs:
           node --experimental-default-type=module --check script.js
       - name: Shared card image regression
         run: node --experimental-default-type=module tools/replay_import_shared_card_regression.mjs
+
+      - name: History chart range regression
+        run: node --experimental-default-type=module tools/history_chart_range_regression.mjs

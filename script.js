@@ -1,3 +1,4 @@
+import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
   initializeAppCheck,
@@ -2927,122 +2928,42 @@ function drawHistoryChart(){
     return;
   }
 
-  const xMode =
-    (period === "1w" || period === "1m") ? "day" :
-    "month";
+  const pts = historyChartPoints(playsRaw, historyTimeMs, period === "auto");
+  const yToPx = y => padT + (1-y/100)*h;
+  const xToPx = i => pts.length===1 ? padL+w/2 : padL+i/Math.max(1,pts.length-1)*w;
 
-  const xLabel = (xMode === "day") ? "日" : "月";
-  ctx.fillStyle = "rgba(0,0,0,0.75)";
-  ctx.font = "12px system-ui";
-  ctx.fillText(xLabel, padL + w - 18, cssH - 8);
-
-  const now = Date.now();
-  const dur = periodToMs(period);
-
-  const plays = playsRaw
-    .filter(p => historyTimeMs(p) > 0)
-    .slice()
-    .sort((a,b) => historyTimeMs(a)-historyTimeMs(b));
-
-  // ★変更：「all」は “最初の投稿〜最後の投稿” にする（nowで終わらせない）
-  let endT = now;
-  let startT = dur ? (now - dur) : (plays.length ? historyTimeMs(plays[0]) : now);
-
-  if (!dur) {
-    const first = plays.length ? (historyTimeMs(plays[0]) || now) : now;
-    const last  = plays.length ? (historyTimeMs(plays[plays.length - 1]) || now) : now;
-    startT = first;
-    endT   = last;
-  }
-
-  const span = Math.max(1, endT - startT);
-
-  function tToPx(t){
-    return padL + ((t - startT) / span) * w;
-  }
-  function yToPx(y){
-    return padT + (1 - y/100) * h;
-  }
-
-  ctx.strokeStyle = "rgba(0,0,0,0.08)";
-  ctx.fillStyle = "rgba(0,0,0,0.6)";
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
   ctx.font = "11px system-ui";
-
-  const nx = 5;
-  for (let i=0;i<nx;i++){
-    const t = startT + span * (i/(nx-1));
-    const x = tToPx(t);
-
-    ctx.beginPath();
-    ctx.moveTo(x, padT);
-    ctx.lineTo(x, padT + h);
-    ctx.stroke();
-
-    const d = new Date(t);
-    const label =
-      (xMode === "day") ? `${d.getMonth()+1}/${d.getDate()}` :
-      `${d.getFullYear()}/${d.getMonth()+1}`;
-
-    ctx.fillText(label, x - 10, padT + h + 18);
-  }
-
-  if (plays.length === 0) {
-    const y50 = yToPx(50);
-    ctx.strokeStyle = "rgba(0,119,204,0.35)";
-    ctx.beginPath();
-    ctx.moveTo(padL, y50);
-    ctx.lineTo(padL + w, y50);
-    ctx.stroke();
-
-    ctx.fillStyle = "rgba(0,0,0,0.65)";
-    ctx.font = "12px system-ui";
-    ctx.fillText("対戦回数: 0", padL + 8, padT + 18);
-    ctx.fillText("勝率: 50%", padL + 8, padT + 34);
+  if(!pts.length){
+    ctx.strokeStyle="rgba(0,119,204,0.35)";
+    ctx.beginPath();ctx.moveTo(padL,yToPx(50));ctx.lineTo(padL+w,yToPx(50));ctx.stroke();
+    ctx.fillText("対戦回数: 0",padL+8,padT+18);
+    ctx.fillText("勝率: 50%",padL+8,padT+34);
     return;
   }
-
-  let wins = 0, losses = 0;
-  const pts = [];
-  for (const p of plays) {
-    const t = historyTimeMs(p);
-    if (t < startT || t > endT) continue;
-
-    if (p.resultTypeNum === 0) wins++;
-    if (p.resultTypeNum === 1) losses++;
-    const n = wins + losses;
-    const wr = n > 0 ? (wins / n) * 100 : 50;
-    pts.push({ t, wr });
+  const sameDay = new Date(pts[0].t).toDateString()===new Date(pts.at(-1).t).toDateString();
+  const multiYear = new Date(pts[0].t).getFullYear()!==new Date(pts.at(-1).t).getFullYear();
+  const maxTicks=Math.max(2,Math.min(5,Math.floor(w/75)));
+  let lastLabel="";
+  for(const tick of historyChartTicks(pts,maxTicks)){
+    const x=xToPx(tick.i),d=new Date(tick.t);
+    ctx.strokeStyle="rgba(0,0,0,0.08)";
+    ctx.beginPath();ctx.moveTo(x,padT);ctx.lineTo(x,padT+h);ctx.stroke();
+    const label=sameDay?d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}):
+      (multiYear?d.getFullYear()+"/":"")+(d.getMonth()+1)+"/"+d.getDate();
+    if(label!==lastLabel){
+      const tw=ctx.measureText(label).width;
+      ctx.fillText(label,Math.max(0,Math.min(cssW-tw,x-tw/2)),padT+h+18);
+      lastLabel=label;
+    }
   }
-
-  if (pts.length === 0) {
-    const y50 = yToPx(50);
-    ctx.strokeStyle = "rgba(0,119,204,0.35)";
-    ctx.beginPath();
-    ctx.moveTo(padL, y50);
-    ctx.lineTo(padL + w, y50);
-    ctx.stroke();
-    return;
-  }
-
-  ctx.strokeStyle = "rgba(0,119,204,0.9)";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle="rgba(0,119,204,0.9)";
+  ctx.lineWidth=2;
   ctx.beginPath();
-  for (let i=0; i<pts.length; i++){
-    const x = tToPx(pts[i].t);
-    const y = yToPx(pts[i].wr);
-    if (i===0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
+  pts.forEach((p,i)=>{const x=xToPx(i),y=yToPx(p.wr);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
   ctx.stroke();
-
-  ctx.fillStyle = "rgba(0,119,204,0.9)";
-  for (const p of pts){
-    const x = tToPx(p.t);
-    const y = yToPx(p.wr);
-    ctx.beginPath();
-    ctx.arc(x, y, 2.5, 0, Math.PI*2);
-    ctx.fill();
-  }
+  ctx.fillStyle="rgba(0,119,204,0.9)";
+  pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(xToPx(i),yToPx(p.wr),2.5,0,Math.PI*2);ctx.fill();});
 }
 
 function fmtDateTime(ms){
@@ -3249,7 +3170,7 @@ async function main(){
   setupSeasonSelect();
 
   // ★追加：期間のデフォルトを「すべて」
-  if (elFilterPeriod) elFilterPeriod.value = "all";
+  if (elFilterPeriod) elFilterPeriod.value = "auto";
 
   if (elMatchToggle){
     elMatchToggle.addEventListener("click", (e) => {

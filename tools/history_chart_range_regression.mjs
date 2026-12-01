@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {historyChartPoints,historyChartTicks} from "../history-chart-range.js";
+const day=86400000, base=Date.UTC(2026,10,1);
+const p=(d,r=0)=>({t:base+d*day,resultTypeNum:r});
+const data=[p(0),p(19),p(20),p(29),p(29.1,1),p(29.2),p(30,1),p(30.1),p(30.2,2)];
+const all=historyChartPoints(data,x=>x.t);
+assert.equal(all.length,8);
+assert.equal(all.at(-1).wr,75);
+const auto=historyChartPoints(data,x=>x.t,true);
+assert.equal(auto.length,5);
+assert.equal(auto[0].t,p(29).t);
+assert.equal(auto.at(-1).wr,60);
+assert.deepEqual(historyChartTicks(auto).map(x=>x.i),[0,1,2,3,4]);
+assert.deepEqual(historyChartPoints([],x=>x.t,true),[]);
+assert.equal(historyChartTicks([p(0)])[0].i,0);
+assert.equal(historyChartPoints([p(0),p(9)],x=>x.t,true)[0].t,p(9).t);
+console.log("history chart range regression: PASS");
