@@ -29,7 +29,10 @@ export function assetImageCandidates(assetPath, season, config){
   if(!path) return [];
   if(/^https?:\/\//i.test(path)) return [path];
 
-  const variants=assetPathVariants(path);
+  // Saved decks may contain the old erroneous multi-Megami image path.
+  const sharedStem=path.startsWith("images/") ? path.slice(7).replace(/\.png$/i,"").replaceAll("-","_").replace(/_rework$/i,"").replace(/_s\d+(?:_\d+)?$/i,"") : "";
+  const canonical= /^(?:re|na)_02(?:[/_]+04)?[/_]+saine[/_]+tokoyo_a1_n_1(?:[/_]4)?$/i.test(sharedStem) ? "images/na_02_saine_a1_n_1.png" : path;
+  const variants=assetPathVariants(canonical);
   const baseUrl=String(config?.assetBaseUrl||"").replace(/\/+$/,"");
   const currentSeason=String(config?.currentSeason||"");
   const requestedSeason=String(season||currentSeason);

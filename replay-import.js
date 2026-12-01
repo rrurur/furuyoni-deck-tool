@@ -103,6 +103,7 @@ const SHARED_CARD_ASSET_PATHS = Object.freeze({
 export function cardCodeToPath(code,assetIndex){
   if(!code) return "";
   const s=String(code).trim().toLowerCase().replaceAll("-","_");
+  if(/^(?:re|na)_02(?:[/_]+04)?[/_]+saine[/_]+tokoyo_a1_n_1(?:[/_]4)?$/i.test(s)) return resolveCardAssetPath("images/na_02_saine_a1_n_1.png",assetIndex);
   if(SHARED_CARD_ASSET_PATHS[s]){
     return resolveCardAssetPath(`images/${SHARED_CARD_ASSET_PATHS[s]}.png`,assetIndex);
   }
