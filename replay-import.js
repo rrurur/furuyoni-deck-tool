@@ -93,9 +93,19 @@ function resolveCardAssetPath(path,assetIndex){
   if(assetIndex.paths.has(base)) return base;
   return assetIndex.versionedFallbacks.get(base) || path;
 }
-function cardCodeToPath(code,assetIndex){
+const SHARED_CARD_ASSET_PATHS = Object.freeze({
+  "re_02_saine/tokoyo_a1_n_1":"na_02_saine_a1_n_1",
+  "re_02_saine/tokoyo_a1_n_1/4":"na_02_saine_a1_n_1",
+  "re_02/04_saine/tokoyo_a1_n_1/4":"na_02_saine_a1_n_1",
+  "re_02/04__saine/tokoyo_a1_n_1/4":"na_02_saine_a1_n_1",
+  "re_02_saine_a1_n_1":"na_02_saine_a1_n_1"
+});
+export function cardCodeToPath(code,assetIndex){
   if(!code) return "";
   const s=String(code).trim().toLowerCase().replaceAll("-","_");
+  if(SHARED_CARD_ASSET_PATHS[s]){
+    return resolveCardAssetPath(`images/${SHARED_CARD_ASSET_PATHS[s]}.png`,assetIndex);
+  }
   if(s.startsWith("re_")){
     return resolveCardAssetPath(`images/na_${s.slice(3)}.png`,assetIndex);
   }

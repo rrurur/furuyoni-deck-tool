@@ -39,7 +39,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
 import { firebaseConfig, appCheckConfig } from "./firebaseConfig.js";
-import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js?v=20261130-yatsuha-aa1-fix-01";
+import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js?v=20261201-replay-metadata-02";
 import {
   encodeReplayForStorage,
   decodeStoredReplayBytes,
@@ -50,7 +50,7 @@ import {
 import {
   applyAssetImageFallback,
   loadAssetImageFallback
-} from "./asset-image-resolver.js?v=20261130-card-assets-sync-02";
+} from "./asset-image-resolver.js?v=20261201-replay-metadata-02";
 import { inferImportedMatchType } from "./selection-mode.js";
 import { createSteamReplayMonitor, completedReply, buildAutoReplayPayload, sameReplayRecord } from "./steam-replay-monitor.js?v=20261130-steam-link-02";
 

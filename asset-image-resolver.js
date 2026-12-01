@@ -2,6 +2,7 @@ function uniqueNonEmpty(values){
   return [...new Set((values||[]).filter(value=>typeof value==="string"&&value.trim()))];
 }
 
+const FALLBACK_ASSET_SUFFIXES=["_rework","_s2","_s3","_s4","_s5","_s6","_s6_2","_s7","_s7_2","_s8","_s8_2","_s9","_s9_5","_s10"];
 function assetPathVariants(assetPath){
   const path=String(assetPath||"").replace(/^\.\//,"");
   if(!path) return [];
@@ -12,16 +13,15 @@ function assetPathVariants(assetPath){
   if(dot<=0) return [path];
   const stem=leaf.slice(0,dot);
   const extension=leaf.slice(dot);
-  const withoutRework=stem.replace(/_rework$/i,"");
-  const withoutSeason=stem.replace(/_s\d+(?:_\d+)?$/i,"");
-  const withoutBoth=withoutRework.replace(/_s\d+(?:_\d+)?$/i,"");
-  const withoutBothReverse=withoutSeason.replace(/_rework$/i,"");
-  return uniqueNonEmpty([
-    path,
-    ...[withoutRework,withoutSeason,withoutBoth,withoutBothReverse]
-      .filter(value=>value!==stem)
-      .map(value=>directory+value+extension)
-  ]);
+  const baseStem=stem.replace(/_rework$/i,"").replace(/_s\d+(?:_\d+)?$/i,"");
+  const candidates=[path];
+  if(stem!==baseStem) candidates.push(directory+baseStem+extension);
+  candidates.push(directory+baseStem+"_rework"+extension);
+  for(const suffix of FALLBACK_ASSET_SUFFIXES.filter(x=>x!=="_rework")){
+    candidates.push(directory+baseStem+suffix+extension);
+    candidates.push(directory+baseStem+"_rework"+suffix+extension);
+  }
+  return uniqueNonEmpty(candidates);
 }
 
 export function assetImageCandidates(assetPath, season, config){
