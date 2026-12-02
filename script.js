@@ -1,4 +1,4 @@
-import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-06";
+import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-07";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
@@ -1267,7 +1267,7 @@ async function applySelectedReplay(){
   const triFormat=triathlon?.activeFormat();
   const imported = extractReplayFormData(data,triathlonCatalog(triFormat),{legacy:triFormat?.season==="10-2"});
   if (elReplayFile?.files?.[0] !== file) return;
-  if(triFormat&&!replayFitsTriathlon(imported,data,triFormat)){clearReplaySelection();alert("トライアスロンのフォーマットとリプレイが一致しません。");return;}
+  if(triFormat&&!replayFitsTriathlon(imported,data,triFormat)){clearReplaySelection();return;}
   hoverSnapshot = null;
   if (elMemo) elMemo.value = "";
   pendingReplaySelectionMeta = replaySelectionMeta(imported);
@@ -2101,7 +2101,7 @@ function endHover(){
   renderCards();
 }
 function beginEdit(play){
-  if(triathlon?.activeFormat()){alert("履歴を編集するにはトライアスロンをオフにしてください。");return;}
+  if(triathlon?.activeFormat())return;
   if (!authReady || !canModifyPlay(play,auth.currentUser)) return;
   hoverSnapshot = null;
   editingPlayId = play.id;
@@ -2186,12 +2186,6 @@ async function saveDeck(){
   const sameCandidates=!pendingReplaySelectionMeta||JSON.stringify([...pendingReplaySelectionMeta.myTarotNames].sort())===JSON.stringify([...myTarotNames].sort());
   const adopted=Array.isArray(actualNames)?actualNames:myTarotNames.slice(0,2);
   const triAttempt=!editingPlayId&&triFormat&&sameCandidates&&validTriathlonNames(myTarotNames,triFormat)?triathlon.capture({candidates:myTarotNames,adopted,kind:recordKind,season,pool:matchType,timeMs:pendingReplayTimeMs}):null;
-  if(triFormat&&!editingPlayId&&!triAttempt){
-    setSaveStatus("トライアスロンの選択・日時を確認してください","error");
-    if(elSaveBtn)elSaveBtn.disabled=false;
-    alert("フォーマット、採用2柱、対戦日時を確認してください。過去の対戦はトライアスロンをオフにして保存できます。");
-    return;
-  }
   const replaySelectionPayload = pendingReplaySelectionMeta ? {
     mySelectedTarotNames: pendingReplaySelectionMeta.mySelectedTarotNames.slice(),
     oppSelectedTarotNames: pendingReplaySelectionMeta.oppSelectedTarotNames.slice()
@@ -2605,15 +2599,22 @@ async function refreshUserPlays(){
 }
 
 async function deletePlay(playId){
-  if (!playId || !authReady || !canModifyPlay(userPlays.find(p=>p.id===playId),auth.currentUser))return;
+  const play=userPlays.find(p=>p.id===playId);
+  if (!playId || !authReady || !canModifyPlay(play,auth.currentUser))return;
 
   const u = auth.currentUser;
+  const triOwner=isCloudUser(u)?u.uid:"";
+  const candidates=Array.isArray(play.myTarotNames)?play.myTarotNames:[];
+  const adopted=Array.isArray(play.mySelectedTarotNames)?play.mySelectedTarotNames:candidates.slice(0,2);
+  const legacyAttempt=Number(play.replayTimeMs)>0?{timeMs:Number(play.replayTimeMs),candidates,adopted,kind:resultKindFromId(play.resultTypeNum)}:null;
 
   // 匿名はローカル削除
   if (!isCloudUser(u)){
+    const remaining=userPlays.filter(p => p.id !== playId);
+    if(!saveLocalPlays(remaining))return;
     if (editingPlayId === playId) editingPlayId = null;
-    userPlays = userPlays.filter(p => p.id !== playId);
-    saveLocalPlays(userPlays);
+    userPlays=remaining;
+    triathlon?.remove(playId,legacyAttempt,triOwner);
     renderRightStatsAndHistory();
     return;
   }
@@ -2626,6 +2627,8 @@ async function deletePlay(playId){
     console.error("delete failed:", e);
     return;
   }
+  triathlon?.remove(playId,legacyAttempt,triOwner);
+  if(auth.currentUser?.uid!==u.uid)return;
   clearFirestoreReadCache();
   if (editingPlayId === playId) editingPlayId = null;
   userPlays = userPlays.filter(p => p.id !== playId);

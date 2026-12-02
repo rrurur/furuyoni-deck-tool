@@ -40,25 +40,37 @@ export function makeRun(format,pool,now=Date.now(),id=String(now)) {
   return {id,format:{...format},targets:[...new Set(pool.map(t=>t.name))],completed:[],records:[],startedAt:now,endedAt:null,status:"active"};
 }
 
-export function applyResult(run,attempt,key,now=Date.now()){
+export function applyResult(run,attempt,key,now=Date.now(),playId=null){
   if(!run||run.status!=="active"||!attempt||attempt.runId!==run.id||!key||run.records.some(r=>r.key===key))return run;
-  if(attempt.timeMs&&attempt.timeMs<run.startedAt)return run;
   if(attempt.season!==run.format.season||attempt.pool!==run.format.pool||!["win","loss","other"].includes(attempt.kind))return run;
   const candidates=attempt.candidates, adopted=attempt.adopted;
   if(!Array.isArray(candidates)||candidates.length!==run.format.count||new Set(candidates).size!==candidates.length||
      !Array.isArray(adopted)||adopted.length!==2||new Set(adopted).size!==2||
      candidates.some(n=>!run.targets.includes(n))||adopted.some(n=>!candidates.includes(n)))return run;
-  const completed=new Set(run.completed);
-  if(attempt.kind==="win")adopted.forEach(n=>completed.add(n));
-  const finished=run.targets.every(n=>completed.has(n));
-  const records=[...run.records,{key,kind:attempt.kind,candidates:candidates.slice(),adopted:adopted.slice(),timeMs:attempt.timeMs||now}];
-  // Chronological completion: last of the first winning timestamps, not upload time.
-  const firstWins=new Map();
+  const records=[...run.records,{key,kind:attempt.kind,candidates:candidates.slice(),adopted:adopted.slice(),timeMs:attempt.timeMs||now,...(playId?{playId}:{}),recordedAt:now}];
+  return rebuildRun(run,records,now);
+}
+
+function rebuildRun(run,records,now=Date.now()){
+  const completed=new Set(),firstWins=new Map();
   for(const r of records)if(r.kind==="win")for(const n of r.adopted){
-    if(!firstWins.has(n)||r.timeMs<firstWins.get(n))firstWins.set(n,r.timeMs);
+    completed.add(n);
+    const time=Math.max(run.startedAt,r.timeMs||r.recordedAt||now);
+    if(!firstWins.has(n)||time<firstWins.get(n))firstWins.set(n,time);
   }
-  const endedAt=finished?Math.max(...run.targets.map(n=>firstWins.get(n)||now)):null;
-  return {...run,completed:[...completed],records,endedAt,status:finished?"complete":"active"};
+  const finished=run.targets.every(n=>completed.has(n));
+  const status=finished?"complete":run.status==="ended"?"ended":"active";
+  const endedAt=finished?Math.max(run.startedAt,...run.targets.map(n=>firstWins.get(n)||now)):status==="ended"?run.endedAt:null;
+  return {...run,records,completed:[...completed],endedAt,status};
+}
+
+// New entries use the history document ID. Old entries used a replay fingerprint.
+export function removeResult(run,playId,legacyAttempt=null,now=Date.now()){
+  if(!run||!playId||!Array.isArray(run.records))return run;
+  const directKey="record:"+playId;
+  const legacyKey=legacyAttempt?.timeMs?resultKey(legacyAttempt,playId):null;
+  const records=run.records.filter(r=>r.playId?r.playId!==playId:r.key!==directKey&&(!legacyKey||r.key!==legacyKey));
+  return records.length===run.records.length?run:rebuildRun(run,records,now);
 }
 
 export function resultKey(attempt,id) {
@@ -79,11 +91,12 @@ export function legacyTarots(tarots,paths) {
 export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,canChange,canDraw=canChange,labelOf,getPool=()=>"complete",onProgress=()=>{},onEnabledChange=()=>{}}){
   const $=id=>document.getElementById(id);
   const toggle=$("triathlonToggle"),panel=$("triathlonPanel"),rule=$("triathlonRule"),season=$("triathlonSeason"),start=$("triathlonStart"),end=$("triathlonEnd"),reset=$("triathlonReset"),r2=$("randomTwo"),r3=$("randomThree"),status=$("triathlonStatus"),remaining=$("triathlonRemaining"),completed=$("triathlonCompleted"),clock=$("triathlonClock"),history=$("triathlonHistory");
-  let account="",state={enabled:false,run:null,history:[]},notice="";
+  let account="",state={enabled:false,run:null,history:[]};
   const key=()=>`furuyoni_triathlon_v1:${account||"local"}`;
   const read=()=>{try{const v=JSON.parse(localStorage.getItem(key())||"null");return v&&Array.isArray(v.history)?v:{enabled:false,run:null,history:[]};}catch{return {enabled:false,run:null,history:[]};}};
-  const write=next=>{try{localStorage.setItem(key(),JSON.stringify(next));state=next;return true;}catch(e){notice="トライアスロンの保存に失敗しました。";console.error(e);return false;}};
-  const successHistory=(items,run)=>[...new Map([...items,...(run?[run]:[])].filter(r=>r?.status==="complete").map(r=>[r.id,r])).values()];
+  const write=next=>{try{localStorage.setItem(key(),JSON.stringify(next));state=next;return true;}catch(e){console.error(e);return false;}};
+  const archiveHistory=(items,run)=>[...new Map([...items,...(run?.status==="complete"?[run]:[])].filter(Boolean).map(r=>[r.id,r])).values()];
+  const successHistory=(items,run)=>archiveHistory(items,run).filter(r=>r.status==="complete"&&!(run&&r.id===run.id&&run.status!=="complete"));
   const active=()=>state.enabled&&state.run?.status==="active"?state.run:null;
   const fmtTime=n=>n?new Date(n).toLocaleString("ja-JP"):"—";
   function duration(ms){let t=Math.max(0,Math.floor(ms/1000));return `${Math.floor(t/3600)}:${String(Math.floor(t/60)%60).padStart(2,"0")}:${String(t%60).padStart(2,"0")}`;}
@@ -101,7 +114,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
         b.disabled=select.disabled;b.setAttribute("aria-pressed",String(b.dataset.value===select.value));
       }
     }
-    status.textContent=notice||(run?`${run.status==="complete"?"チャレンジ成功":run.status==="ended"?"終了":state.enabled?"挑戦中":"一時停止"}　${run.completed.length}/${run.targets.length}柱　${run.records.filter(r=>r.kind==="win").length}勝 ${run.records.filter(r=>r.kind==="loss").length}敗`:"フォーマットを選択して開始してください。");
+    status.textContent=(run?`${run.status==="complete"?"チャレンジ成功":run.status==="ended"?"終了":state.enabled?"挑戦中":"一時停止"}　${run.completed.length}/${run.targets.length}柱　${run.records.filter(r=>r.kind==="win").length}勝 ${run.records.filter(r=>r.kind==="loss").length}敗`:"");
     const done=new Set(run?.completed||[]);
     const labels=names=>names.map(labelOf).join("　")||"—";
     remaining.textContent=run?`未達成：${labels(run.targets.filter(n=>!done.has(n)))}`:"";
@@ -115,46 +128,46 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     onProgress(state.enabled?run?.completed||[]:[]);
     tick();
   }
-  function changeAccount(uid){account=uid||"";state=read();notice="";if(active())onFormat(active().format);render();}
+  function changeAccount(uid){account=uid||"";state=read();if(active())onFormat(active().format);render();}
   toggle.addEventListener("change",()=>{
     if(!canChange()){toggle.checked=state.enabled;return;}
     const wasActive=!!active();
     const next={...read(),enabled:toggle.checked};
-    if(write(next)){notice="";onEnabledChange(state.enabled);if(active())onFormat(active().format);else if(wasActive)onExit();}render();
+    if(write(next)){onEnabledChange(state.enabled);if(active())onFormat(active().format);else if(wasActive)onExit();}render();
   });
   function begin(count=Number(rule.value)){
     if(!canChange())return false;
     const latest=read();if(latest.run?.status==="active")return false;
     const f={count,season:season.value,pool:getPool()};
     rule.value=String(count);
-    const p=poolFor(f);if(new Set(p.map(tarotGroup)).size<f.count){notice="使用可能なメガミが不足しています。";render();return false;}
+    const p=poolFor(f);if(new Set(p.map(tarotGroup)).size<f.count){render();return false;}
     const now=Date.now(),id=globalThis.crypto?.randomUUID?.()||`${now}-${Math.random()}`;
-    const next={enabled:true,run:makeRun(f,p,now,id),history:successHistory(latest.history,latest.run)};
-    const ok=write(next);if(ok){notice="";onFormat(f);}render();return ok;
+    const next={enabled:true,run:makeRun(f,p,now,id),history:archiveHistory(latest.history,latest.run)};
+    const ok=write(next);if(ok){onFormat(f);}render();return ok;
   }
   start.addEventListener("click",()=>begin());
   for(const b of document.querySelectorAll?.("[data-tri-control]")||[]){b.addEventListener("click",()=>{const select=$(b.dataset.triControl);if(!select.disabled){select.value=b.dataset.value;render();}});}
   end.addEventListener("click",()=>{
     if(!canChange())return;
     const latest=read();if(latest.run?.status!=="active"||!confirm("現在のトライアスロンを終了しますか？"))return;
-    if(write({...latest,run:{...latest.run,status:"ended",endedAt:Date.now()}})){notice="";onExit();}render();
+    if(write({...latest,run:{...latest.run,status:"ended",endedAt:Date.now()}})){onExit();}render();
   });
   reset.addEventListener("click",()=>{
     if(!canChange())return;
     const latest=read();if(!latest.run)return;
     const wasActive=!!active();
-    const history=successHistory(latest.history,latest.run);
-    if(write({...latest,run:null,history})){notice="";if(wasActive)onExit();}render();
+    const history=archiveHistory(latest.history,latest.run);
+    if(write({...latest,run:null,history})){if(wasActive)onExit();}render();
   });
   function draw(count){
-    if(!canDraw()){alert("対戦記録の保存・読込中です。操作完了後に選択してください。");return;}
+    if(!canDraw())return;
     state=read();
     // Random selection must never create a run or start its timer.
     const run=active();
-    if(run&&run.format.count!==count){notice="進行中のルールに対応するランダムボタンを使用してください。";render();return;}
+    if(run&&run.format.count!==count){render();return;}
     const choices=randomTarots(run?poolFor(run.format).filter(t=>run.targets.includes(t.name)):ordinaryPool(),count,run?.completed||[]);
-    if(!choices.length){notice="使用可能なメガミが不足しています。";render();return;}
-    notice="";onPick(choices,run?.format||null);render();
+    if(!choices.length){render();return;}
+    onPick(choices,run?.format||null);render();
   }
   r2.addEventListener("click",()=>draw(2));r3.addEventListener("click",()=>draw(3));
   function capture({candidates,adopted,kind,season,pool,timeMs}){
@@ -169,10 +182,25 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     const latest=read();
     // Captured at successful recording initiation; never attach it to another run.
     if(!latest.enabled||latest.run?.id!==attempt.runId)return;
-    const run=applyResult(latest.run,attempt,resultKey(attempt,id));
-    if(run!==latest.run&&write({...latest,run,history:successHistory(latest.history,run)})){
-      notice="";if(run.status==="complete")onExit();
+    const run=applyResult(latest.run,attempt,resultKey(attempt,id),Date.now(),id);
+    if(run!==latest.run&&write({...latest,run,history:archiveHistory(latest.history,run)})){
+      if(run.status==="complete")onExit();
     }else state=read();
+    render();
+  }
+  function remove(playId,legacyAttempt=null,owner=account){
+    if(owner!==account)return;
+    const latest=read(),before=latest.enabled&&latest.run?.status==="active";
+    const run=removeResult(latest.run,playId,legacyAttempt);
+    const history=latest.history.map(old=>{
+      const next=old.id===run?.id?run:removeResult(old,playId,legacyAttempt);
+      return next!==old&&next.status==="active"&&next.id!==run?.id?{...next,status:"ended",endedAt:old.endedAt}:next;
+    });
+    if(run===latest.run&&history.every((r,i)=>r===latest.history[i]))return;
+    if(write({...latest,run,history})){
+      if(!before&&active())onFormat(active().format);
+      else if(before&&!active())onExit();
+    }
     render();
   }
   window.addEventListener("storage",e=>{if(e.key===key()){
@@ -182,5 +210,5 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
   }});
   setInterval(tick,1000);
   render();
-  return {changeAccount,isEnabled:()=>!!state.enabled,activeFormat:()=>active()?.format||null,completedNames:()=>state.enabled?state.run?.completed||[]:[],render,capture,record};
+  return {changeAccount,isEnabled:()=>!!state.enabled,activeFormat:()=>active()?.format||null,completedNames:()=>state.enabled?state.run?.completed||[]:[],render,capture,record,remove};
 }
