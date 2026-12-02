@@ -1,3 +1,4 @@
+import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-01";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
@@ -40,7 +41,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
 import { firebaseConfig, appCheckConfig } from "./firebaseConfig.js";
-import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js?v=20261201-shared-card-03";
+import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js?v=20261202-triathlon-01";
 import {
   encodeReplayForStorage,
   decodeStoredReplayBytes,
@@ -336,6 +337,42 @@ function canModifyPlay(play,user){
 
 /* ---------------- 状態 ---------------- */
 let tarotData = [];
+let triathlon = null;
+let triathlonLegacyData = [];
+function triathlonCatalog(format){return format?.season==="10-2"?triathlonLegacyData:tarotData;}
+function triathlonPoolFor(format){return triathlonPool(triathlonCatalog(format),REPLAY_TAROT_NAMES,LEGACY_TAROT_NAMES,format).sort(compareTarots);}
+function activeTriathlonSeason(){return triathlon?.activeFormat()?.season||CURRENT_SEASON;}
+function validTriathlonNames(names,format){const available=triathlonPoolFor(format),map=new Map(available.map(t=>[t.name,t]));return names.length===format.count&&names.every(n=>map.has(n))&&new Set(names.map(n=>tarotGroup(map.get(n)))).size===names.length;}
+function replayFitsTriathlon(imported,data,format){
+  if(!format||!validTriathlonNames(imported.myTarotNames,format)||!validTriathlonNames(imported.oppTarotNames,format))return false;
+  if(format.season==="10-2"&&Object.values(data?.InitData?.AllCardsData||{}).some(code=>/^re[_-]/i.test(String(code))))return false;
+  return true;
+}
+function setupTriathlon(){
+  triathlon=createTriathlon({poolFor:triathlonPoolFor,ordinaryPool:filteredTarots,
+    canChange:()=>authReady&&!elSaveBtn?.disabled&&!editingPlayId,
+    labelOf:name=>displayName(tarotData.find(t=>t.name===name))||name,
+    onFormat:format=>{
+      const previous=deckDisplaySeason;matchType=format.pool;
+      const available=new Map(triathlonPoolFor(format).map(t=>[t.name,t]));
+      mySelected=mySelected.map(t=>available.get(t.name)).filter(Boolean);
+      oppSelected=oppSelected.map(t=>available.get(t.name)).filter(Boolean);
+      if(previous!==format.season){deckSlots.fill(null);oppDeckSlots.fill(null);clearReplaySelection();}
+      deckDisplaySeason=format.season;hoverSnapshot=null;renderAll();
+    },
+    onExit:()=>{
+      mySelected=tarotsFromNames(mySelected.map(t=>t.name));oppSelected=tarotsFromNames(oppSelected.map(t=>t.name));
+      clampMyPickToMode();clampOppPickToMode();
+      if(deckDisplaySeason!==CURRENT_SEASON&&!editingPlayId){deckSlots.fill(null);oppDeckSlots.fill(null);clearReplaySelection();deckDisplaySeason=CURRENT_SEASON;}
+      renderAll();
+    },
+    onPick:(chosen,format)=>{
+      hoverSnapshot=null;clearReplaySelection();deckSlots.fill(null);
+      mySelected=chosen;deckDisplaySeason=format?.season||CURRENT_SEASON;
+      if(!format)persistMatchAndMyPicks();renderAll();
+    }
+  });
+}
 let tarotIndexByName = new Map();
 let cardIdByPath = new Map();
 let cardPathById = [];
@@ -467,6 +504,8 @@ function compareTarots(a, b){
   return String(a?.name || "").localeCompare(String(b?.name || ""));
 }
 function filteredTarots(){
+  const triFormat=triathlon?.activeFormat();
+  if(triFormat)return triathlonPoolFor(triFormat);
   let arr;
   if (matchType === "complete") arr = tarotData.filter(isReplayTarot);
   else if (matchType === "origin") arr = tarotData.filter(isReplayOriginTarot);
@@ -474,6 +513,7 @@ function filteredTarots(){
   return arr.slice().sort(compareTarots);
 }
 function adoptImportedMatchType(tarots){
+  if(triathlon?.activeFormat())return;
   const names=(tarots||[]).map(t=>t?.name).filter(Boolean);
   const originNames=tarotData.filter(isReplayOriginTarot).map(t=>t.name);
   const next=inferImportedMatchType(matchType,names,REPLAY_TAROT_NAMES,originNames);
@@ -1213,15 +1253,17 @@ function fillSlotsFromPaths(slots, paths, ids, season = deckDisplaySeason){
   });
 }
 function tarotsFromNames(names){
-  return (names || []).map(name => tarotData.find(t => t.name === name)).filter(Boolean).slice(0, MAX_PICK);
+  return (names || []).map(name => triathlonCatalog(triathlon?.activeFormat()).find(t => t.name === name)).filter(Boolean).slice(0, MAX_PICK);
 }
 async function applySelectedReplay(){
   const file = validateReplayFile(elReplayFile?.files?.[0] || null);
   if (!file) return;
   const prepared = await prepareReplayFile(file,true);
   const data = prepared.data;
-  const imported = extractReplayFormData(data, tarotData);
+  const triFormat=triathlon?.activeFormat();
+  const imported = extractReplayFormData(data,triathlonCatalog(triFormat),{legacy:triFormat?.season==="10-2"});
   if (elReplayFile?.files?.[0] !== file) return;
+  if(triFormat&&!replayFitsTriathlon(imported,data,triFormat)){clearReplaySelection();alert("トライアスロンのフォーマットとリプレイが一致しません。");return;}
   hoverSnapshot = null;
   if (elMemo) elMemo.value = "";
   pendingReplaySelectionMeta = replaySelectionMeta(imported);
@@ -1230,9 +1272,9 @@ async function applySelectedReplay(){
   mySelected = tarotsFromNames(imported.myTarotNames);
   oppSelected = tarotsFromNames(imported.oppTarotNames);
   adoptImportedMatchType([...mySelected,...oppSelected]);
-  fillSlotsFromPaths(deckSlots, imported.myDeckPaths, null, CURRENT_SEASON);
-  fillSlotsFromPaths(oppDeckSlots, imported.oppDeckPaths, null, CURRENT_SEASON);
-  deckDisplaySeason = CURRENT_SEASON;
+  fillSlotsFromPaths(deckSlots, imported.myDeckPaths, null, activeTriathlonSeason());
+  fillSlotsFromPaths(oppDeckSlots, imported.oppDeckPaths, null, activeTriathlonSeason());
+  deckDisplaySeason = activeTriathlonSeason();
   setRecordKind(imported.resultKind);
   clampMyPickToMode();
   clampOppPickToMode();
@@ -1327,7 +1369,7 @@ function persistHandle(){
 }
 
 function persistMatchAndMyPicks(){
-  if(!authReady) return;
+  if(!authReady||triathlon?.activeFormat()) return;
   prefs.matchType = matchType;
   prefs.myPicksByMode[matchType] = mySelected.map(t => t.name).slice(0, MAX_PICK);
   saveLocalPrefs(prefs);
@@ -1410,6 +1452,7 @@ async function initAuth(){
     clearFirestoreReadCache();
     replaySelectionCache.clear();
     prefsAccountUid=isCloudUser(user)?user.uid:"";
+    triathlon?.changeAccount(prefsAccountUid);
     prefs=loadLocalPrefs(prefsAccountUid);
     handlePrompted=false;
     updateAuthBar(user);
@@ -1445,6 +1488,7 @@ async function initAuth(){
       await refreshUserPlays();
       if(!current())return;
       authReady=true;
+      triathlon?.changeAccount(prefsAccountUid);
       renderAll();
       if(isCloudUser(user)){
         startUserPlaysLiveSync(user.uid);
@@ -1480,6 +1524,7 @@ async function doLogin(){
 
 /* ---------------- 対戦形式 ---------------- */
 function setMatchType(type){
+  if(triathlon?.activeFormat())return;
   type = normalizeMatchType(type);
   if (type === matchType) return;
 
@@ -1504,7 +1549,7 @@ function renderTarotList(container, selectedArr, onToggle){
   container.innerHTML = "";
   filteredTarots().forEach(t => {
     const img = document.createElement("img");
-    applyTarotImage(img, t.img);
+    applyTarotImage(img, t.img, activeTriathlonSeason());
     img.alt = displayName(t);
     if (findIndexByName(selectedArr, t.name) >= 0) img.classList.add("selected");
     img.addEventListener("click", () => onToggle(t));
@@ -1534,7 +1579,7 @@ function renderSelectedSlots(container, selectedArr, onRemoveAt, onSwapOrMove){
     const tarot = selectedArr[i];
     const img = document.createElement("img");
 
-    applyTarotImage(img, tarot.img);
+    applyTarotImage(img, tarot.img, activeTriathlonSeason());
     img.alt = displayName(tarot);
 
     img.draggable = true;
@@ -1605,15 +1650,15 @@ function renderCards(){
 
     [...normals, ...trumps].forEach(cardPath => {
       const img = document.createElement("img");
-      applyCardImage(img, cardPath, CURRENT_SEASON);
+      applyCardImage(img, cardPath, activeTriathlonSeason());
       img.alt = cardPath;
 
       if (deckSlots.includes(cardPath)) img.classList.add("in-deck");
 
       img.addEventListener("click", () => {
-        deckDisplaySeason = CURRENT_SEASON;
+        deckDisplaySeason = activeTriathlonSeason();
         if (elCardPreview){
-          applyCardImage(elCardPreview, cardPath, CURRENT_SEASON);
+          applyCardImage(elCardPreview, cardPath, activeTriathlonSeason());
           elCardPreview.alt = cardPath;
           elCardPreview.style.background = "#fff";
         }
@@ -1644,7 +1689,7 @@ function renderOpponentCards(){
     const trumps = (tarot.cards || []).filter(p => p.includes("_s_"));
     [...normals, ...trumps].forEach(cardPath => {
       const img = document.createElement("img");
-      applyCardImage(img, cardPath, CURRENT_SEASON);
+      applyCardImage(img, cardPath, activeTriathlonSeason());
       img.alt = cardPath;
       if (oppDeckSlots.includes(cardPath)) img.classList.add("in-deck");
       img.addEventListener("click", () => {
@@ -2046,6 +2091,7 @@ function endHover(){
   renderCards();
 }
 function beginEdit(play){
+  if(triathlon?.activeFormat()){alert("履歴を編集するにはトライアスロンをオフにしてください。");return;}
   if (!authReady || !canModifyPlay(play,auth.currentUser)) return;
   hoverSnapshot = null;
   editingPlayId = play.id;
@@ -2095,11 +2141,15 @@ async function saveDetectedSteamReplay(file,uid,isActive){
   check();
   const prepared=await prepareReplayFile(file,true);
   if(!completedReply(prepared.data))throw new Error("対戦終了を確認できないリプレイです。");
-  const imported=extractReplayFormData(prepared.data,tarotData);
-  const type=inferImportedMatchType(matchType,[...imported.myTarotNames,...imported.oppTarotNames],
+  const selectedFormat=triathlon?.activeFormat();
+  let imported=extractReplayFormData(prepared.data,triathlonCatalog(selectedFormat),{legacy:selectedFormat?.season==="10-2"});
+  const triFormat=replayFitsTriathlon(imported,prepared.data,selectedFormat)?selectedFormat:null;
+  if(selectedFormat&&!triFormat)imported=extractReplayFormData(prepared.data,tarotData);
+  const type=triFormat?.pool||inferImportedMatchType(matchType,[...imported.myTarotNames,...imported.oppTarotNames],
     REPLAY_TAROT_NAMES,tarotData.filter(isReplayOriginTarot).map(t=>t.name));
+  const triAttempt=triFormat?triathlon.capture({candidates:imported.myTarotNames,adopted:imported.mySelectedTarotNames,kind:imported.resultKind,season:triFormat.season,pool:type,timeMs:replayTimestampMs(prepared.data)}):null;
   const payload=buildAutoReplayPayload(imported,{
-    season:CURRENT_SEASON,matchType:matchTypeId(type),resultType:resultTypeId(imported.resultKind),
+    season:triFormat?.season||CURRENT_SEASON,matchType:matchTypeId(type),resultType:resultTypeId(imported.resultKind),
     replayTimeMs:replayTimestampMs(prepared.data),tarotIndexByName,cardIdByPath
   });
   // The source hash, not a mutable filename or timestamp, identifies an automatic import.
@@ -2156,6 +2206,7 @@ async function saveDetectedSteamReplay(file,uid,isActive){
     }
     throw error;
   }
+  if(committed)triathlon?.record(triAttempt,target.id);
 }
 function setupSteamReplayMonitor(){
   const button=document.getElementById("steamLinkBtn");
@@ -2197,7 +2248,7 @@ async function saveDeck(){
 
   const deckName = (elDeckName ? elDeckName.value : "").trim();
   const memo = (elMemo ? elMemo.value : "").trim();
-  const season = editingPlayId ? normalizeSeason(editingPlaySeason || CURRENT_SEASON) : CURRENT_SEASON;
+  const season = editingPlayId ? normalizeSeason(editingPlaySeason || CURRENT_SEASON) : activeTriathlonSeason();
 
   const cardIds = deckSlots.map(p => {
     if (!p) return -1;
@@ -2217,10 +2268,15 @@ async function saveDeck(){
   const myTarotNames = mySelected.map(t => t.name);
   const oppTarotNames = oppSelected.map(t => t.name);
 
+  const triFormat=triathlon?.activeFormat();
+  const actualNames=pendingReplaySelectionMeta?.mySelectedTarotNames;
+  const sameCandidates=!pendingReplaySelectionMeta||JSON.stringify([...pendingReplaySelectionMeta.myTarotNames].sort())===JSON.stringify([...myTarotNames].sort());
+  const adopted=Array.isArray(actualNames)?actualNames:myTarotNames.slice(0,2);
+  const triAttempt=!editingPlayId&&triFormat&&sameCandidates&&validTriathlonNames(myTarotNames,triFormat)?triathlon.capture({candidates:myTarotNames,adopted,kind:recordKind,season,pool:matchType,timeMs:pendingReplayTimeMs}):null;
   const replaySelectionPayload = pendingReplaySelectionMeta ? {
     mySelectedTarotNames: pendingReplaySelectionMeta.mySelectedTarotNames.slice(),
     oppSelectedTarotNames: pendingReplaySelectionMeta.oppSelectedTarotNames.slice()
-  } : {};
+  } : triAttempt ? {mySelectedTarotNames:adopted.slice(),oppSelectedTarotNames:oppTarotNames.slice(0,2)} : {};
   const replayTimePayload = Number(pendingReplayTimeMs)>0 ? { replayTimeMs:Number(pendingReplayTimeMs) } : {};
 
   const basePayload = {
@@ -2249,6 +2305,7 @@ async function saveDeck(){
   if (!isCloudUser(u)){
     try {
       const nowMs = Date.now();
+      let triLocalId=null;
       if (editingPlayId){
         const i = userPlays.findIndex(p => p.id === editingPlayId);
         if (i >= 0){
@@ -2258,8 +2315,9 @@ async function saveDeck(){
         renderDeck();
         renderCards();
       } else {
+        triLocalId=makeLocalId();
         userPlays.unshift({
-          id: makeLocalId(),
+          id: triLocalId,
           createdAtMs: nowMs,
           matchTypeNum: basePayload.matchType,
           resultTypeNum: basePayload.resultType,
@@ -2281,6 +2339,7 @@ async function saveDeck(){
       if (!saveLocalPlays(userPlays)) {
         return;
       }
+      if(triLocalId)triathlon?.record(triAttempt,triLocalId);
       renderRightStatsAndHistory();
       setSaveStatus("保存しました","ok");
     } finally {
@@ -2374,6 +2433,7 @@ async function saveDeck(){
           throw replayError;
         }
       }
+      triathlon?.record(triAttempt,savedRef.id);
       clearReplaySelection();
     }
   } catch (e) {
@@ -3222,6 +3282,8 @@ async function main(){
     return;
   }
 
+  triathlonLegacyData=legacyTarots(tarotData,LEGACY_CARD_PATHS);
+  setupTriathlon();
   buildIdMaps();
   setupDeck();
   setupOpponentDeck();
