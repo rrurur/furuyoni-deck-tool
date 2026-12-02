@@ -3149,13 +3149,13 @@ function setupSeasonSelect(){
 
   const cur = document.createElement("option");
   cur.value = CURRENT_SEASON;
-  cur.textContent = CURRENT_SEASON;
+  cur.textContent = CURRENT_SEASON === "1-2" ? "再演1-2" : CURRENT_SEASON;
   elFilterSeason.appendChild(cur);
 
   for (const v of PAST_SEASONS) {
     const o = document.createElement("option");
     o.value = v;
-    o.textContent = v;
+    o.textContent = v === "1-2" ? "再演1-2" : v;
     elFilterSeason.appendChild(o);
   }
 
