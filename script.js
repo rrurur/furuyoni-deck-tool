@@ -1,4 +1,4 @@
-import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-02";
+import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-03";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
@@ -351,6 +351,8 @@ function replayFitsTriathlon(imported,data,format){
 function setupTriathlon(){
   triathlon=createTriathlon({poolFor:triathlonPoolFor,ordinaryPool:filteredTarots,
     canChange:()=>authReady&&!elSaveBtn?.disabled&&!editingPlayId,
+    canDraw:()=>tarotData.length>0&&(!authReady||!elSaveBtn?.disabled)&&!editingPlayId,
+    onProgress:names=>{const done=new Set(names);for(const img of elMyTarotList?.querySelectorAll("img[data-tarot-name]")||[])img.classList.toggle("triathlon-cleared",done.has(img.dataset.tarotName));},
     labelOf:name=>displayName(tarotData.find(t=>t.name===name))||name,
     onFormat:format=>{
       const previous=deckDisplaySeason;matchType=format.pool;
@@ -367,7 +369,7 @@ function setupTriathlon(){
       renderAll();
     },
     onPick:(chosen,format)=>{
-      hoverSnapshot=null;clearReplaySelection();deckSlots.fill(null);
+      hoverSnapshot=null;clearReplaySelection();deckSlots.fill(null);oppDeckSlots.fill(null);
       mySelected=chosen;deckDisplaySeason=format?.season||CURRENT_SEASON;
       if(!format)persistMatchAndMyPicks();renderAll();
     }
@@ -1504,6 +1506,7 @@ async function initAuth(){
         authReady=true;
         if(elSaveBtn)elSaveBtn.disabled=false;
         if(elLoginBtn)elLoginBtn.disabled=false;
+        triathlon?.render();
       }
     }
   });
@@ -1551,6 +1554,8 @@ function renderTarotList(container, selectedArr, onToggle){
     const img = document.createElement("img");
     applyTarotImage(img, t.img, activeTriathlonSeason());
     img.alt = displayName(t);
+    img.dataset.tarotName=t.name;
+    if(container===elMyTarotList&&triathlon?.completedNames().includes(t.name))img.classList.add("triathlon-cleared");
     if (findIndexByName(selectedArr, t.name) >= 0) img.classList.add("selected");
     img.addEventListener("click", () => onToggle(t));
     container.appendChild(img);
