@@ -1221,6 +1221,9 @@ async function applySelectedReplay(){
   const prepared = await prepareReplayFile(file,true);
   const data = prepared.data;
   const imported = extractReplayFormData(data, tarotData);
+  if (elReplayFile?.files?.[0] !== file) return;
+  hoverSnapshot = null;
+  if (elMemo) elMemo.value = "";
   pendingReplaySelectionMeta = replaySelectionMeta(imported);
   pendingReplayTimeMs = replayTimestampMs(data);
   prepared.data=null;
@@ -2654,6 +2657,7 @@ async function deletePlay(playId){
 function periodToMs(v){
   const day = 24*60*60*1000;
   if (v === "1d") return 1*day;
+  if (v === "3d") return 3*day;
   if (v === "1w") return 7*day;
   if (v === "1m") return 30*day;
   if (v === "3m") return 90*day;
@@ -2663,8 +2667,7 @@ function periodToMs(v){
 
 function filterBaseByPeriodAndSeason(){
   const now = Date.now();
-  // ★変更：要素が無い場合のデフォルトも "all"
-  const dur = periodToMs(elFilterPeriod ? elFilterPeriod.value : "all");
+  const dur = periodToMs(elFilterPeriod ? elFilterPeriod.value : "3d");
   const seasonSel = (elFilterSeason ? elFilterSeason.value : "all") || "all";
 
   return userPlays.filter(p => {
@@ -2672,8 +2675,8 @@ function filterBaseByPeriodAndSeason(){
       if (!p.season || p.season !== seasonSel) return false;
     }
     if (dur) {
-      if (!p.createdAtMs) return false;
-      if (p.createdAtMs < (now - dur)) return false;
+      const t = historyTimeMs(p);
+      if (!t || t < now - dur || t > now) return false;
     }
     return true;
   });
@@ -2835,8 +2838,7 @@ function drawHistoryChart(){
     ctx.fillText(String(t), 10, y + 4);
   }
 
-  // ★変更：要素が無い場合のデフォルトも "all"
-  const period = elFilterPeriod ? elFilterPeriod.value : "all";
+  const period = elFilterPeriod ? elFilterPeriod.value : "3d";
 
   if (period === "1d") {
     const startToday = new Date();
@@ -3169,8 +3171,8 @@ async function main(){
 
   setupSeasonSelect();
 
-  // ★追加：期間のデフォルトを「すべて」
-  if (elFilterPeriod) elFilterPeriod.value = "auto";
+  // 直近3日間を初期表示する。
+  if (elFilterPeriod) elFilterPeriod.value = "3d";
 
   if (elMatchToggle){
     elMatchToggle.addEventListener("click", (e) => {
