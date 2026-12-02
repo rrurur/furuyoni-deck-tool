@@ -1,4 +1,5 @@
-import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-09";
+import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-10";
+import { normalizeLastSelection, preferredLastSelection } from "./selection-prefs.js?v=20261202-01";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
@@ -274,7 +275,8 @@ const LS_KEY = "decktool_prefs_v9";
 const DEFAULT_PREFS = {
   handle: "",
   matchType: "complete",
-  myPicksByMode: { complete: [], origin: [], classic: [] }
+  myPicksByMode: { complete: [], origin: [], classic: [] },
+  lastSelection: null
 };
 
 function accountPrefsKey(uid){
@@ -288,7 +290,8 @@ function loadLocalPrefs(uid=""){
     return {
       handle: typeof obj.handle === "string" ? obj.handle : "",
       matchType: normalizeMatchType(obj.matchType),
-      myPicksByMode: normalizePicksByMode(obj?.myPicksByMode)
+      myPicksByMode: normalizePicksByMode(obj?.myPicksByMode),
+      lastSelection: normalizeLastSelection(obj?.lastSelection)
     };
   }catch{
     return structuredClone(DEFAULT_PREFS);
@@ -358,7 +361,7 @@ function setupTriathlon(){
       mySelected=mySelected.map(t=>available.get(t.name)).filter(Boolean);
       oppSelected=oppSelected.map(t=>available.get(t.name)).filter(Boolean);
       if(previous!==format.season){deckSlots.fill(null);oppDeckSlots.fill(null);}
-      formSeason=deckDisplaySeason=format.season;hoverSnapshot=null;renderAll();
+      formSeason=deckDisplaySeason=format.season;hoverSnapshot=null;persistMatchAndMyPicks();renderAll();
     },
     onExit:()=>{
       renderAll();
@@ -370,7 +373,7 @@ function setupTriathlon(){
       const previousOppNames=oppSelected.map(t=>t.name);
       formSeason=deckDisplaySeason=nextSeason;
       mySelected=chosen;oppSelected=tarotsFromNames(previousOppNames);clampOppPickToMode();
-      if(!format)persistMatchAndMyPicks();renderAll();
+      persistMatchAndMyPicks();renderAll();
     }
   });
 }
@@ -1377,20 +1380,31 @@ function persistHandle(){
 }
 
 function persistMatchAndMyPicks(){
-  if(!authReady||triathlon?.activeFormat()) return;
+  if(!authReady) return;
   prefs.matchType = matchType;
   prefs.myPicksByMode[matchType] = mySelected.map(t => t.name).slice(0, MAX_PICK);
+  prefs.lastSelection = normalizeLastSelection({
+    matchType,season:formSeason,
+    myNames:mySelected.map(t=>t.name),oppNames:oppSelected.map(t=>t.name)
+  });
   saveLocalPrefs(prefs);
 
   const u = auth.currentUser;
   if (isCloudUser(u)) {
     safeSetUserDoc(u.uid, {
       handle: prefs.handle,
-      prefs: { matchType: prefs.matchType, myPicksByMode: prefs.myPicksByMode },
+      prefs: { matchType: prefs.matchType, myPicksByMode: prefs.myPicksByMode, lastSelection: prefs.lastSelection },
       updatedAt: serverTimestamp()
     });
     safeSetProfileDoc(u.uid, prefs.handle);
   }
+}
+function restoreLastSelection(){
+  const last=normalizeLastSelection(prefs.lastSelection);
+  matchType=normalizeMatchType(last?.matchType||prefs.matchType);
+  formSeason=deckDisplaySeason=last?.season||CURRENT_SEASON;
+  mySelected=tarotsFromNames(last?last.myNames:(prefs.myPicksByMode[matchType]||[]));
+  oppSelected=tarotsFromNames(last?last.oppNames:[]);
 }
 function clampMyPickToMode(){
   const ok = new Set(filteredTarots().map(t => t.name));
@@ -1475,10 +1489,12 @@ async function initAuth(){
         if(!current())return;
         await ensureHandleOnFirstLogin(user,data);
         if(!current())return;
-        if(data?.prefs?.matchType && data?.prefs?.myPicksByMode){
+        const localLast=normalizeLastSelection(prefs.lastSelection);
+        if(!localLast&&data?.prefs?.matchType&&data?.prefs?.myPicksByMode){
           prefs.matchType=normalizeMatchType(data.prefs.matchType);
           prefs.myPicksByMode=normalizePicksByMode(data.prefs.myPicksByMode);
         }
+        prefs.lastSelection=preferredLastSelection(localLast,data?.prefs?.lastSelection);
         const data2=await safeGetUserDoc(user.uid);
         if(!current())return;
         if(normalizeHandle(data2?.handle))prefs.handle=normalizeHandle(data2.handle);
@@ -1486,20 +1502,16 @@ async function initAuth(){
       }
       syncHandleToInput();
       updateAuthBar(user);
-      matchType=normalizeMatchType(prefs.matchType);
-      updateMatchUI();
-      const names=prefs.myPicksByMode[matchType]||[];
-      mySelected=names.map(n=>tarotData.find(t=>t.name===n)).filter(Boolean).slice(0,MAX_PICK);
-      clampMyPickToMode();
       resetRunState();
+      restoreLastSelection();
       await refreshUserPlays();
       if(!current())return;
       authReady=true;
       triathlon?.changeAccount(prefsAccountUid);
       renderAll();
+      if(!prefs.lastSelection)persistMatchAndMyPicks();
       if(isCloudUser(user)){
         startUserPlaysLiveSync(user.uid);
-        persistMatchAndMyPicks();
         setupReplayMigrationTestControl();
         if(current())repairExistingReplaySelections().catch(error=>console.warn("replay selection repair failed:",error));
       }
@@ -1540,7 +1552,7 @@ function setMatchType(type){
   updateMatchUI();
 
   // The match-type selector classifies an imported replay; keep its data intact.
-  if(pendingReplaySelectionMeta&&elReplayFile?.files?.[0]){renderAll();return;}
+  if(pendingReplaySelectionMeta&&elReplayFile?.files?.[0]){persistMatchAndMyPicks();renderAll();return;}
 
   const previousSeason=formSeason;
   const names = prefs.myPicksByMode[matchType] || [];
@@ -3089,6 +3101,7 @@ function renderAll(){
   renderTarotList(elOppTarotList, oppSelected, (tarot) => {
     oppSelected = togglePick(oppSelected, tarot);
     clampOppPickToMode();
+    persistMatchAndMyPicks();
     renderAll();
   });
 
@@ -3112,8 +3125,8 @@ function renderAll(){
   renderSelectedSlots(
     elOppSelectedSlots,
     oppSelected,
-    (idx) => { oppSelected = removeAt(oppSelected, idx); clampOppPickToMode(); renderAll(); },
-    (from,to) => { oppSelected = swapOrMove(oppSelected, from, to); clampOppPickToMode(); renderAll(); }
+    (idx) => { oppSelected = removeAt(oppSelected, idx); clampOppPickToMode(); persistMatchAndMyPicks(); renderAll(); },
+    (from,to) => { oppSelected = swapOrMove(oppSelected, from, to); clampOppPickToMode(); persistMatchAndMyPicks(); renderAll(); }
   );
 
   renderCards();
@@ -3213,14 +3226,8 @@ async function main(){
   setupDeck();
   setupOpponentDeck();
 
-  matchType = normalizeMatchType(prefs.matchType);
-  updateMatchUI();
-
-  const names = prefs.myPicksByMode[matchType] || [];
-  mySelected = names.map(n => tarotData.find(t => t.name === n)).filter(Boolean).slice(0, MAX_PICK);
-  clampMyPickToMode();
-
   resetRunState();
+  restoreLastSelection();
   setRecordKind("win");
 
   renderAll();

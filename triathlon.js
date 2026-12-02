@@ -125,7 +125,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     onProgress(state.enabled?run?.completed||[]:[]);
     tick();
   }
-  function changeAccount(uid){account=uid||"";state=read();if(active())onFormat(active().format);render();}
+  function changeAccount(uid){account=uid||"";state=read();render();}
   toggle.addEventListener("change",()=>{
     if(!canChange()){toggle.checked=state.enabled;return;}
     const wasActive=!!active();

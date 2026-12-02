@@ -7,6 +7,8 @@ on:
       - "asset-image-resolver.js"
       - "script.js"
       - "triathlon.js"
+      - "selection-prefs.js"
+      - "tools/last-selection-regression.mjs"
       - "tools/triathlon-record-regression.mjs"
       - "history-chart-range.js"
       - "tools/history_chart_range_regression.mjs"
@@ -26,6 +28,7 @@ jobs:
           node --experimental-default-type=module --check asset-image-resolver.js
           node --experimental-default-type=module --check script.js
           node --experimental-default-type=module --check triathlon.js
+          node --experimental-default-type=module --check selection-prefs.js
       - name: Shared card image regression
         run: node --experimental-default-type=module tools/replay_import_shared_card_regression.mjs
 
@@ -34,6 +37,9 @@ jobs:
 
       - name: Triathlon record regression
         run: node --experimental-default-type=module tools/triathlon-record-regression.mjs
+
+      - name: Last selection regression
+        run: node --experimental-default-type=module tools/last-selection-regression.mjs
 
       - name: Package requested triathlon update
         if: github.event.head_commit.message == 'Record triathlon UI rules and package update'
@@ -85,4 +91,18 @@ jobs:
             index.html
             AGENTS.md
             tools/triathlon-record-regression.mjs
+          retention-days: 1
+
+      - name: Package last selection update
+        if: github.event.head_commit.message == 'Restore the most recent character selection after reload'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Furuyoni_DeckTool_LastSelection_20261202
+          path: |
+            script.js
+            triathlon.js
+            selection-prefs.js
+            index.html
+            AGENTS.md
+            tools/last-selection-regression.mjs
           retention-days: 1
