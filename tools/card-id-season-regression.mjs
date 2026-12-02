@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
+const replaySource=fs.readFileSync(new URL("../replay-import.js",import.meta.url),"utf8");
+const {canonicalReplayImagePath}=await import(`data:text/javascript;base64,${Buffer.from(replaySource).toString("base64")}`);
 const script = fs.readFileSync(new URL("../script.js", import.meta.url), "utf8");
 const chars = JSON.parse(fs.readFileSync(new URL("../characters_tarot.json", import.meta.url), "utf8"));
 const legacy = JSON.parse(fs.readFileSync(new URL("../legacy_id_map.json", import.meta.url), "utf8"));
@@ -41,6 +43,7 @@ function extractFunction(source, name) {
 const functionNames = ["canonicalCardAssetPath", "resolveStoredCardPath", "storedCardPaths", "fillSlotsFromPaths"];
 const functionSource = functionNames.map(name => extractFunction(script, name)).join("\n");
 const context = {
+  canonicalReplayImagePath,
   CURRENT_SEASON: "1-2",
   LEGACY_SEASON: "10-2",
   LEGACY_CARD_PATHS: legacy.cardPaths,
@@ -109,4 +112,10 @@ const slots = Array(10).fill(null);
 context.fillSlotsFromPaths(slots, [saineOldPath], [saineOldId], "1-2");
 assert.deepEqual(slots.slice(0,1), [saineCurrentPath]);
 
+for(const [from,to] of Object.entries({"na_01_yurina_a2_n_2":"na_01_yurina_a2_n_3","na_04_tokoyo_a2_n_2":"na_04_tokoyo_a2_n_3","na_05_oboro_a1_n_3":"na_05_oboro_a1_n_4","na_08_hagane_a1_n_2":"na_08_hagane_a1_n_7"})){
+ const source="images/"+from+".png",target="images/"+to+".png";
+ assert.equal(context.resolveStoredCardPath(source,-1,"1-2"),target);
+ assert.equal(context.resolveStoredCardPath(source,-1,"再演"),target);
+ assert.equal(context.resolveStoredCardPath(source,-1,"10-2"),source);
+}
 console.log("card-id-season-regression: PASS");
