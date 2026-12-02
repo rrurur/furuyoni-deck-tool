@@ -688,7 +688,7 @@
   const config = await fetch("./season_config.json", { cache: "no-store" })
     .then(response => response.ok ? response.json() : ({}))
     .catch(() => ({}));
-  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-05");
+  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-06");
   await import(`./script.js?v=${version}`);
 </script>
 </body>
