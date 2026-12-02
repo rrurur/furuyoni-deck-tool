@@ -159,7 +159,9 @@
   .tri-options button:disabled:not([aria-pressed="true"]),.tri-row button:disabled{opacity:.42;cursor:not-allowed;}
   .tri-actions{margin-top:16px;}
   #triathlonStart{background:#087cc1;color:#fff;border-color:#087cc1;}
-  #triathlonStart:disabled,#triathlonEnd:disabled{opacity:.42;}
+  #triathlonStart:disabled,#triathlonEnd:disabled,#triathlonReset:disabled{opacity:.42;}
+  #matchToggle .pill[aria-disabled="true"]{cursor:default;}
+  #matchToggle .pill[aria-disabled="true"]:not(.active){opacity:.45;}
   .tri-status{font-weight:700;margin:12px 0 6px;}
   .tri-clock{white-space:normal;font-variant-numeric:tabular-nums;line-height:1.65;}
   .tri-list{overflow-wrap:anywhere;line-height:1.7;margin:7px 0;}
@@ -557,10 +559,7 @@
         <div class="tri-label">シーズン</div>
         <select id="triathlonSeason" hidden><option value="1-2">再演1-2</option><option value="10-2">10-2</option></select>
         <div class="tri-options"><button type="button" data-tri-control="triathlonSeason" data-value="1-2">再演1-2</button><button type="button" data-tri-control="triathlonSeason" data-value="10-2">10-2</button></div>
-        <div class="tri-label">カードプール</div>
-        <select id="triathlonPool" hidden><option value="complete">完全</option><option value="origin">起源</option><option value="classic">古典</option></select>
-        <div class="tri-options"><button type="button" data-tri-control="triathlonPool" data-value="complete">完全戦</button><button type="button" data-tri-control="triathlonPool" data-value="origin">起源戦</button><button type="button" data-tri-control="triathlonPool" data-value="classic">古典戦</button></div>
-        <div class="tri-options tri-actions"><button type="button" id="triathlonStart">開始</button><button type="button" id="triathlonEnd">終了</button></div>
+        <div class="tri-options tri-actions"><button type="button" id="triathlonStart">開始</button><button type="button" id="triathlonEnd">終了</button><button type="button" id="triathlonReset">リセット</button></div>
         <div id="triathlonStatus" class="tri-status"></div>
         <div id="triathlonClock" class="tri-clock"></div>
         <div id="triathlonRemaining" class="tri-list"></div>
@@ -689,7 +688,7 @@
   const config = await fetch("./season_config.json", { cache: "no-store" })
     .then(response => response.ok ? response.json() : ({}))
     .catch(() => ({}));
-  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-03");
+  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-04");
   await import(`./script.js?v=${version}`);
 </script>
 </body>
