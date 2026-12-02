@@ -1,5 +1,5 @@
 import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-10";
-import { normalizeLastSelection, preferredLastSelection } from "./selection-prefs.js?v=20261202-01";
+import { normalizeLastSelection, preferredLastSelection, firstHistoryMatch } from "./selection-prefs.js?v=20261202-02";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
@@ -1399,12 +1399,20 @@ function persistMatchAndMyPicks(){
     safeSetProfileDoc(u.uid, prefs.handle);
   }
 }
-function restoreLastSelection(){
+function restorePreferredRule(){
   const last=normalizeLastSelection(prefs.lastSelection);
   matchType=normalizeMatchType(last?.matchType||prefs.matchType);
-  formSeason=deckDisplaySeason=last?.season||CURRENT_SEASON;
-  mySelected=tarotsFromNames(last?last.myNames:(prefs.myPicksByMode[matchType]||[]));
-  oppSelected=tarotsFromNames(last?last.oppNames:[]);
+}
+function restoreHistorySelection(){
+  const play=firstHistoryMatch(filterBaseByPeriodAndSeason(),matchTypeId(matchType));
+  if(!play){
+    mySelected=[];oppSelected=[];
+    return;
+  }
+  formSeason=deckDisplaySeason=normalizeSeason(play.season);
+  const names=(namesKey,indexesKey)=>orderedTarotsForDisplay(play,namesKey,indexesKey).map(entry=>entry.tarot.name);
+  mySelected=tarotsFromNames(names("myTarotNames","myTarotIdx"));
+  oppSelected=tarotsFromNames(names("oppTarotNames","oppTarotIdx"));
 }
 function clampMyPickToMode(){
   const ok = new Set(filteredTarots().map(t => t.name));
@@ -1503,13 +1511,13 @@ async function initAuth(){
       syncHandleToInput();
       updateAuthBar(user);
       resetRunState();
-      restoreLastSelection();
+      restorePreferredRule();
       await refreshUserPlays();
       if(!current())return;
+      restoreHistorySelection();
       authReady=true;
       triathlon?.changeAccount(prefsAccountUid);
       renderAll();
-      if(!prefs.lastSelection)persistMatchAndMyPicks();
       if(isCloudUser(user)){
         startUserPlaysLiveSync(user.uid);
         setupReplayMigrationTestControl();
@@ -1554,15 +1562,8 @@ function setMatchType(type){
   // The match-type selector classifies an imported replay; keep its data intact.
   if(pendingReplaySelectionMeta&&elReplayFile?.files?.[0]){persistMatchAndMyPicks();renderAll();return;}
 
-  const previousSeason=formSeason;
-  const names = prefs.myPicksByMode[matchType] || [];
-  mySelected = names.map(n => tarotData.find(t => t.name === n)).filter(Boolean).slice(0, MAX_PICK);
-  clampMyPickToMode();
-
   resetRunState();
-  formSeason=deckDisplaySeason=previousSeason;
-  mySelected=tarotsFromNames(mySelected.map(t=>t.name));
-  clampMyPickToMode();
+  restoreHistorySelection();
   persistMatchAndMyPicks();
 
   renderAll();
@@ -3227,7 +3228,8 @@ async function main(){
   setupOpponentDeck();
 
   resetRunState();
-  restoreLastSelection();
+  restorePreferredRule();
+  mySelected=[];oppSelected=[];
   setRecordKind("win");
 
   renderAll();

@@ -106,3 +106,16 @@ jobs:
             AGENTS.md
             tools/last-selection-regression.mjs
           retention-days: 1
+
+      - name: Package history based selection update
+        if: github.event.head_commit.message == 'Restore characters from the first matching history row'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Furuyoni_DeckTool_HistorySelection_20261202
+          path: |
+            script.js
+            selection-prefs.js
+            index.html
+            AGENTS.md
+            tools/last-selection-regression.mjs
+          retention-days: 1

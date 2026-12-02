@@ -11,3 +11,8 @@ export function normalizeLastSelection(value){
 export function preferredLastSelection(local,remote){
   return normalizeLastSelection(local)||normalizeLastSelection(remote);
 }
+
+// Use the exact already-sorted visible history, not cached character preferences.
+export function firstHistoryMatch(rows,matchTypeNum){
+  return (Array.isArray(rows)?rows:[]).find(row=>row?.matchTypeNum===matchTypeNum)||null;
+}
