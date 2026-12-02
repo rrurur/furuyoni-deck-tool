@@ -28,3 +28,9 @@ This is an authoritative carryover rule for ALL new chats, contributors, automat
 - Changes should have runnable regressions; treat untested fixes as unverified.
 
 The production static replay examples live in this repository under `r/`. For future published replays, use the canonical builder in `rrurur/furuyoni-timeline` and preserve one consistent layout.
+
+## Deck tool UI and triathlon (user instruction, 2026-12-02)
+- Do not add unsolicited explanatory text, advisory comments, prompts, or warning messages to the UI. Preserve requested labels, progress displays, and existing essential error handling outside this feature.
+- While a triathlon challenge is active and enabled, accept otherwise eligible replay records regardless of the original match date, retaining that date.
+- Deleting a match in the right-hand history must also remove its triathlon record and recalculate wins, losses, cleared goddesses, and completion. Keep other matches and archived source data intact.
+- Keep the existing explicit start/end controls, selected format, and duplicate-replay protection.
