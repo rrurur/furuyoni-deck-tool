@@ -1287,6 +1287,8 @@ function updateMatchUI(){
     p.classList.toggle("active", p.dataset.type === matchType);
     p.setAttribute("aria-disabled",String(!!triathlon?.activeFormat()));
   });
+  const poolLabel=document.getElementById("triathlonPoolLabel");
+  if(poolLabel)poolLabel.textContent=elMatchToggle.querySelector(".pill.active")?.textContent.trim()||"";
 }
 
 /* ---------------- ログイン表示（右上） ---------------- */
