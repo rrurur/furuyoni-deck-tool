@@ -1,4 +1,4 @@
-import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-05";
+import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-06";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
@@ -54,7 +54,7 @@ import {
   loadAssetImageFallback
 } from "./asset-image-resolver.js?v=20261201-shared-card-03";
 import { inferImportedMatchType } from "./selection-mode.js";
-import { createSteamReplayMonitor, completedReply, buildAutoReplayPayload, sameReplayRecord } from "./steam-replay-monitor.js?v=20261130-steam-link-02";
+import { createSteamReplayMonitor, completedReply, buildAutoReplayPayload, sameReplayRecord } from "./steam-replay-monitor.js?v=20261202-triathlon-link-01";
 
 /* （未使用でもOK：将来の保存先用） */
 const baseFolder = "S10-1";
@@ -351,6 +351,7 @@ function replayFitsTriathlon(imported,data,format){
 function setupTriathlon(){
   triathlon=createTriathlon({poolFor:triathlonPoolFor,ordinaryPool:filteredTarots,getPool:()=>matchType,
     canChange:()=>authReady&&!elSaveBtn?.disabled&&!editingPlayId,
+    onEnabledChange:enabled=>{steamReplayMonitor?.setTriathlonEnabled(enabled);},
     canDraw:()=>tarotData.length>0&&(!authReady||!elSaveBtn?.disabled)&&!editingPlayId,
     onProgress:names=>{const done=new Set(names);for(const img of elMyTarotList?.querySelectorAll("img[data-tarot-name]")||[])img.classList.toggle("triathlon-cleared",done.has(img.dataset.tarotName));},
     labelOf:name=>displayName(tarotData.find(t=>t.name===name))||name,
@@ -2229,6 +2230,7 @@ function setupSteamReplayMonitor(){
       document.body.appendChild(link);link.click();link.remove();
     },
     getUid:()=>isCloudUser(auth.currentUser)?auth.currentUser.uid:null,
+    getTriathlonEnabled:()=>!!triathlon?.isEnabled(),
     save:saveDetectedSteamReplay,
     afterSave:async()=>{
       clearFirestoreReadCache();
