@@ -1,4 +1,4 @@
-import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-01";
+import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-02";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
@@ -1617,7 +1617,9 @@ function togglePick(arr, tarot){
     arr.splice(idx, 1);
     return compact(arr);
   }
-  if (arr.length >= MAX_PICK) return arr;
+  const triFormat=triathlon?.activeFormat();
+  if (arr.length >= (triFormat?.count||MAX_PICK)) return arr;
+  if(triFormat&&arr.some(t=>tarotGroup(t)===tarotGroup(tarot)))return arr;
   arr.push(tarot);
   return arr;
 }
@@ -2143,11 +2145,12 @@ async function saveDetectedSteamReplay(file,uid,isActive){
   if(!completedReply(prepared.data))throw new Error("対戦終了を確認できないリプレイです。");
   const selectedFormat=triathlon?.activeFormat();
   let imported=extractReplayFormData(prepared.data,triathlonCatalog(selectedFormat),{legacy:selectedFormat?.season==="10-2"});
-  const triFormat=replayFitsTriathlon(imported,prepared.data,selectedFormat)?selectedFormat:null;
+  const replayTime=replayTimestampMs(prepared.data);
+  const triAttempt=replayTime&&replayFitsTriathlon(imported,prepared.data,selectedFormat)?triathlon.capture({candidates:imported.myTarotNames,adopted:imported.mySelectedTarotNames,kind:imported.resultKind,season:selectedFormat.season,pool:selectedFormat.pool,timeMs:replayTime}):null;
+  const triFormat=triAttempt?selectedFormat:null;
   if(selectedFormat&&!triFormat)imported=extractReplayFormData(prepared.data,tarotData);
   const type=triFormat?.pool||inferImportedMatchType(matchType,[...imported.myTarotNames,...imported.oppTarotNames],
     REPLAY_TAROT_NAMES,tarotData.filter(isReplayOriginTarot).map(t=>t.name));
-  const triAttempt=triFormat?triathlon.capture({candidates:imported.myTarotNames,adopted:imported.mySelectedTarotNames,kind:imported.resultKind,season:triFormat.season,pool:type,timeMs:replayTimestampMs(prepared.data)}):null;
   const payload=buildAutoReplayPayload(imported,{
     season:triFormat?.season||CURRENT_SEASON,matchType:matchTypeId(type),resultType:resultTypeId(imported.resultKind),
     replayTimeMs:replayTimestampMs(prepared.data),tarotIndexByName,cardIdByPath
@@ -2273,6 +2276,12 @@ async function saveDeck(){
   const sameCandidates=!pendingReplaySelectionMeta||JSON.stringify([...pendingReplaySelectionMeta.myTarotNames].sort())===JSON.stringify([...myTarotNames].sort());
   const adopted=Array.isArray(actualNames)?actualNames:myTarotNames.slice(0,2);
   const triAttempt=!editingPlayId&&triFormat&&sameCandidates&&validTriathlonNames(myTarotNames,triFormat)?triathlon.capture({candidates:myTarotNames,adopted,kind:recordKind,season,pool:matchType,timeMs:pendingReplayTimeMs}):null;
+  if(triFormat&&!editingPlayId&&!triAttempt){
+    setSaveStatus("トライアスロンの選択・日時を確認してください","error");
+    if(elSaveBtn)elSaveBtn.disabled=false;
+    alert("フォーマット、採用2柱、対戦日時を確認してください。過去の対戦はトライアスロンをオフにして保存できます。");
+    return;
+  }
   const replaySelectionPayload = pendingReplaySelectionMeta ? {
     mySelectedTarotNames: pendingReplaySelectionMeta.mySelectedTarotNames.slice(),
     oppSelectedTarotNames: pendingReplaySelectionMeta.oppSelectedTarotNames.slice()
