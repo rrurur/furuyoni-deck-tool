@@ -521,6 +521,24 @@
 
   <div class="panel">
     <div id="myTarotList" class="tarot-list"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+      <button type="button" id="randomTwo">ランダム2柱</button>
+      <button type="button" id="randomThree">ランダム3柱</button>
+      <label><input type="checkbox" id="triathlonToggle"> トライアスロン</label>
+    </div>
+    <section id="triathlonPanel" hidden style="margin-top:8px;padding-top:8px;border-top:1px solid #ddd;font-size:13px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <label>ルール <select id="triathlonRule"><option value="2">通常（2柱）</option><option value="3">三拾一捨</option></select></label>
+        <label>シーズン <select id="triathlonSeason"><option value="1-2">再演1-2</option><option value="10-2">10-2</option></select></label>
+        <label>プール <select id="triathlonPool"><option value="complete">完全</option><option value="origin">起源</option><option value="classic">古典</option></select></label>
+        <button type="button" id="triathlonStart">開始</button><button type="button" id="triathlonEnd">終了</button>
+      </div>
+      <div id="triathlonStatus" style="margin:8px 0 4px;font-weight:bold;"></div>
+      <div id="triathlonClock" style="font-variant-numeric:tabular-nums;"></div>
+      <div id="triathlonRemaining" style="margin-top:6px;line-height:1.7;overflow-wrap:anywhere;"></div>
+      <div id="triathlonCompleted" style="line-height:1.7;overflow-wrap:anywhere;"></div>
+      <details style="margin-top:6px;"><summary>過去のチャレンジ</summary><div id="triathlonHistory"></div></details>
+    </section>
   </div>
 
   <div>
@@ -647,7 +665,7 @@
   const config = await fetch("./season_config.json", { cache: "no-store" })
     .then(response => response.ok ? response.json() : ({}))
     .catch(() => ({}));
-  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01");
+  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-01");
   await import(`./script.js?v=${version}`);
 </script>
 </body>
