@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {makeRun,applyResult,removeResult,resultKey} from "../triathlon.js";
+import {makeRun,applyResult,removeResult,resultKey,createTriathlon} from "../triathlon.js";
 const f={count:2,season:"1-2",pool:"complete"};
 const initial=makeRun(f,[{name:"a"},{name:"b"},{name:"c"}],1000,"run");
 const attempt=(names,timeMs,kind="win")=>({runId:"run",season:f.season,pool:f.pool,candidates:names,adopted:names,timeMs,kind});
@@ -27,7 +27,13 @@ assert.equal(removeResult(legacy,"legacy",first).records.length,0);
 const noTime=attempt(["a","b"],null,"loss");
 const manual=applyResult(initial,noTime,resultKey(noTime,"manual"),2000);
 assert.equal(removeResult(manual,"manual").records.length,0);
-assert.equal(add(initial,{...first,season:"10-2"},"wrong"),initial);
+const mixed=add(initial,{...first,season:"10-2",pool:"classic",candidates:["a","x","y"],adopted:["a","x"]},"mixed");
+assert.equal(mixed.records.length,1);
+assert.deepEqual(mixed.completed,["a","x"]);
+assert.equal(mixed.records[0].season,"10-2");
+assert.equal(mixed.records[0].pool,"classic");
+assert.equal(add(mixed,{...first,candidates:[],adopted:[],kind:"loss"},"empty").records.length,2);
+assert.equal(add(run,attempt(["a","c"],800),"after-completion").records.length,3);
 const script=fs.readFileSync(new URL("../script.js",import.meta.url),"utf8");
 assert.ok(!script.includes("トライアスロンの選択・日時を確認してください"));
 assert.equal((script.match(/triathlon\?\.remove\(playId,legacyAttempt,triOwner\)/g)||[]).length,2);
@@ -41,3 +47,44 @@ const triSource=fs.readFileSync(new URL("../triathlon.js",import.meta.url),"utf8
 assert.ok(!triSource.includes("チャレンジ成功"));
 assert.ok(triSource.includes("達成："));
 assert.ok(!triSource.includes("run.format.count!==count"));
+
+// Controller integration with a fake browser: checked/unchecked, no start,
+// mixed-format records, repeated submissions, completed runs and deletion.
+const nodes=new Map(),store=new Map();
+function element(id){
+  if(!nodes.has(id))nodes.set(id,{value:id==="triathlonRule"?"2":id==="triathlonSeason"?"1-2":"",checked:false,handlers:{},addEventListener(k,fn){this.handlers[k]=fn;},replaceChildren(){},appendChild(){},setAttribute(){}});
+  return nodes.get(id);
+}
+globalThis.document={getElementById:element,querySelectorAll:()=>[],createElement:()=>({})};
+globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};
+globalThis.window={addEventListener(){}};
+const oldInterval=globalThis.setInterval;globalThis.setInterval=()=>0;
+const ctrl=createTriathlon({poolFor:()=>[{name:"a"},{name:"b"}],ordinaryPool:()=>[],onPick(){},onFormat(){},onExit(){},canChange:()=>true,labelOf:n=>n});
+globalThis.setInterval=oldInterval;
+const toggle=element("triathlonToggle");
+const read=()=>JSON.parse(store.get("furuyoni_triathlon_v1:local"));
+const payload={candidates:["a","b","x"],adopted:["a","x"],kind:"win",season:"10-2",pool:"classic",timeMs:500};
+assert.equal(ctrl.capture(payload),null);
+toggle.checked=true;toggle.handlers.change();
+const pending=ctrl.capture(payload);
+assert.ok(pending);assert.equal(read().run,null);
+ctrl.record(pending,"history-1");
+assert.equal(read().run.records.length,1);
+assert.deepEqual(read().run.completed,["a","x"]);
+const second=ctrl.capture({...payload,adopted:["b"],kind:"win"});
+ctrl.record(second,"history-2");
+assert.equal(read().run.status,"complete");
+const third=ctrl.capture(payload);
+ctrl.record(third,"history-3");
+assert.equal(read().run.records.length,3);
+ctrl.record(third,"history-3");
+assert.equal(read().run.records.length,3);
+toggle.checked=false;toggle.handlers.change();
+assert.equal(ctrl.capture(payload),null);
+ctrl.remove("history-2");
+assert.equal(read().run.status,"active");
+assert.equal(read().run.records.length,2);
+assert.deepEqual(read().run.completed,["a","x"]);
+assert.ok(!script.includes("validTriathlonNames"));
+assert.ok(!script.includes("sameCandidates"));
+console.log("triathlon self-report controller: PASS");

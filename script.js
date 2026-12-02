@@ -1,4 +1,4 @@
-import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-08";
+import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-09";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
@@ -344,7 +344,6 @@ function replayImportSeason(data,preferredSeason){
   const codes=Object.values(data?.InitData?.AllCardsData||{});
   return codes.some(code=>/^re[_-]/i.test(String(code)))?CURRENT_SEASON:preferredSeason;
 }
-function validTriathlonNames(names,format){const available=triathlonPoolFor(format),map=new Map(available.map(t=>[t.name,t]));return names.length===format.count&&names.every(n=>map.has(n))&&new Set(names.map(n=>tarotGroup(map.get(n)))).size===names.length;}
 function setupTriathlon(){
   triathlon=createTriathlon({poolFor:triathlonPoolFor,ordinaryPool:filteredTarots,getPool:()=>matchType,
     canChange:()=>authReady&&!elSaveBtn?.disabled&&!editingPlayId,
@@ -2187,11 +2186,9 @@ async function saveDeck(){
   const myTarotNames = mySelected.map(t => t.name);
   const oppTarotNames = oppSelected.map(t => t.name);
 
-  const triFormat=triathlon?.activeFormat();
   const actualNames=pendingReplaySelectionMeta?.mySelectedTarotNames;
-  const sameCandidates=!pendingReplaySelectionMeta||JSON.stringify([...pendingReplaySelectionMeta.myTarotNames].sort())===JSON.stringify([...myTarotNames].sort());
-  const adopted=Array.isArray(actualNames)?actualNames:myTarotNames.slice(0,2);
-  const triAttempt=!editingPlayId&&triFormat&&sameCandidates&&validTriathlonNames(myTarotNames,triFormat)?triathlon.capture({candidates:myTarotNames,adopted,kind:recordKind,season,pool:matchType,timeMs:pendingReplayTimeMs}):null;
+  const adopted=Array.isArray(actualNames)&&actualNames.length?actualNames:myTarotNames.slice(0,2);
+  const triAttempt=!editingPlayId?triathlon?.capture({candidates:myTarotNames,adopted,kind:recordKind,season,pool:matchType,timeMs:pendingReplayTimeMs}):null;
   const replaySelectionPayload = pendingReplaySelectionMeta ? {
     mySelectedTarotNames: pendingReplaySelectionMeta.mySelectedTarotNames.slice(),
     oppSelectedTarotNames: pendingReplaySelectionMeta.oppSelectedTarotNames.slice()

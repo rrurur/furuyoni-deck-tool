@@ -73,3 +73,16 @@ jobs:
             AGENTS.md
             tools/triathlon-record-regression.mjs
           retention-days: 1
+
+      - name: Package triathlon self-report update
+        if: github.event.head_commit.message == 'Use triathlon checkbox as sole registration condition'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Furuyoni_DeckTool_TriathlonSelfReport_20261202
+          path: |
+            script.js
+            triathlon.js
+            index.html
+            AGENTS.md
+            tools/triathlon-record-regression.mjs
+          retention-days: 1

@@ -41,24 +41,22 @@ export function makeRun(format,pool,now=Date.now(),id=String(now)) {
 }
 
 export function applyResult(run,attempt,key,now=Date.now(),playId=null){
-  if(!run||run.status!=="active"||!attempt||attempt.runId!==run.id||!key||run.records.some(r=>r.key===key))return run;
-  if(attempt.season!==run.format.season||attempt.pool!==run.format.pool||!["win","loss","other"].includes(attempt.kind))return run;
-  const candidates=attempt.candidates, adopted=attempt.adopted;
-  if(!Array.isArray(candidates)||candidates.length!==run.format.count||new Set(candidates).size!==candidates.length||
-     !Array.isArray(adopted)||adopted.length!==2||new Set(adopted).size!==2||
-     candidates.some(n=>!run.targets.includes(n))||adopted.some(n=>!candidates.includes(n)))return run;
-  const records=[...run.records,{key,kind:attempt.kind,candidates:candidates.slice(),adopted:adopted.slice(),timeMs:attempt.timeMs||now,...(playId?{playId}:{}),recordedAt:now}];
+  if(!run||!attempt||attempt.runId!==run.id||!key||run.records.some(r=>r.key===key||(playId&&r.playId===playId)))return run;
+  const candidates=Array.isArray(attempt.candidates)?attempt.candidates.slice():[];
+  const adopted=Array.isArray(attempt.adopted)?attempt.adopted.slice():[];
+  const records=[...run.records,{key,kind:attempt.kind,candidates,adopted,season:attempt.season,pool:attempt.pool,timeMs:attempt.timeMs||now,...(playId?{playId}:{}),recordedAt:now}];
   return rebuildRun(run,records,now);
 }
 
 function rebuildRun(run,records,now=Date.now()){
   const completed=new Set(),firstWins=new Map();
   for(const r of records)if(r.kind==="win")for(const n of r.adopted){
+    if(!n)continue;
     completed.add(n);
     const time=Math.max(run.startedAt,r.timeMs||r.recordedAt||now);
     if(!firstWins.has(n)||time<firstWins.get(n))firstWins.set(n,time);
   }
-  const finished=run.targets.every(n=>completed.has(n));
+  const finished=run.targets.length>0&&run.targets.every(n=>completed.has(n));
   const status=finished?"complete":run.status==="ended"?"ended":"active";
   const endedAt=finished?Math.max(run.startedAt,...run.targets.map(n=>firstWins.get(n)||now)):status==="ended"?run.endedAt:null;
   return {...run,records,completed:[...completed],endedAt,status};
@@ -113,15 +111,15 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
         b.disabled=select.disabled;b.setAttribute("aria-pressed",String(b.dataset.value===select.value));
       }
     }
-    status.textContent=(run?`${run.status==="complete"?"達成":run.status==="ended"?"終了":state.enabled?"挑戦中":"一時停止"}　${run.completed.length}/${run.targets.length}柱　${run.records.filter(r=>r.kind==="win").length}勝 ${run.records.filter(r=>r.kind==="loss").length}敗`:"");
+    status.textContent=(run?`${run.status==="complete"?"達成":run.status==="ended"?"終了":state.enabled?"挑戦中":"一時停止"}　${run.targets.filter(n=>run.completed.includes(n)).length}/${run.targets.length}柱　${run.records.filter(r=>r.kind==="win").length}勝 ${run.records.filter(r=>r.kind==="loss").length}敗`:"");
     const done=new Set(run?.completed||[]);
     const labels=names=>names.map(labelOf).join("　")||"—";
     remaining.textContent=run?`未達成：${labels(run.targets.filter(n=>!done.has(n)))}`:"";
-    completed.textContent=run?`達成：${labels(run.targets.filter(n=>done.has(n)))}`:"";
+    completed.textContent=run?`達成：${labels(run.completed)}`:"";
     history.replaceChildren();
     for(const old of successHistory(state.history,state.run).reverse()){
       const line=document.createElement("div");
-      line.textContent=`${old.format.count===3?"三拾一捨":"通常"}／${old.format.season==="1-2"?"再演1-2":"10-2"}／${({complete:"完全",origin:"起源",classic:"古典"})[old.format.pool]}　${old.completed.length}/${old.targets.length}柱　${fmtTime(old.startedAt)} ～ ${fmtTime(old.endedAt)}　${duration((old.endedAt||old.startedAt)-old.startedAt)}`;
+      line.textContent=`${old.format.count===3?"三拾一捨":"通常"}／${old.format.season==="1-2"?"再演1-2":"10-2"}／${({complete:"完全",origin:"起源",classic:"古典"})[old.format.pool]}　${old.targets.filter(n=>old.completed.includes(n)).length}/${old.targets.length}柱　${fmtTime(old.startedAt)} ～ ${fmtTime(old.endedAt)}　${duration((old.endedAt||old.startedAt)-old.startedAt)}`;
       history.appendChild(line);
     }
     onProgress(state.enabled?run?.completed||[]:[]);
@@ -149,7 +147,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
   end.addEventListener("click",()=>{
     if(!canChange())return;
     const latest=read();if(latest.run?.status!=="active"||!confirm("現在のトライアスロンを終了しますか？"))return;
-    if(write({...latest,run:{...latest.run,status:"ended",endedAt:Date.now()}})){onExit();}render();
+    if(write({...latest,enabled:false,run:{...latest.run,status:"ended",endedAt:Date.now()}})){onEnabledChange(false);onExit();}render();
   });
   reset.addEventListener("click",()=>{
     if(!canChange())return;
@@ -169,20 +167,29 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
   }
   r2.addEventListener("click",()=>draw(2));r3.addEventListener("click",()=>draw(3));
   function capture({candidates,adopted,kind,season,pool,timeMs}){
-    state=read();const run=active();if(!run)return null;
-    const attempt={account,runId:run.id,candidates:[...candidates],adopted:[...adopted],kind,season,pool,timeMs:Number(timeMs)||null};
-    const check=applyResult(run,attempt,"check",Date.now());
-    if(check===run)return null;
-    return attempt;
+    state=read();
+    if(!state.enabled)return null;
+    const existing=state.run;
+    // A checked box is sufficient: create a run only after the first save succeeds.
+    let run=existing;
+    if(!run||run.status==="ended"){
+      const format={count:Number(rule.value),season:seasonSelectValue(),pool:getPool()};
+      const now=Date.now(),id=globalThis.crypto?.randomUUID?.()||`${now}-${Math.random()}`;
+      run=makeRun(format,poolFor(format),now,id);
+    }
+    return {account,runId:run.id,previousRunId:existing?.id||null,newRun:run===existing?null:run,candidates:[...candidates],adopted:[...adopted],kind,season,pool,timeMs:Number(timeMs)||null};
   }
+  function seasonSelectValue(){return season.value;}
   function record(attempt,id){
-    if(!attempt||attempt.account!==account)return;
+    if(!attempt||!id||attempt.account!==account)return;
     const latest=read();
-    // Captured at successful recording initiation; never attach it to another run.
-    if(!latest.enabled||latest.run?.id!==attempt.runId)return;
-    const run=applyResult(latest.run,attempt,resultKey(attempt,id),Date.now(),id);
-    if(run!==latest.run&&write({...latest,run,history:archiveHistory(latest.history,run)})){
-      if(run.status==="complete")onExit();
+    if((latest.run?.id||null)!==attempt.previousRunId)return;
+    const base=attempt.newRun||latest.run;
+    if(!base)return;
+    // Each separately saved history entry is a self-reported result.
+    const run=applyResult(base,attempt,"record:"+id,Date.now(),id);
+    if(run!==base&&write({...latest,run,history:archiveHistory(archiveHistory(latest.history,latest.run),run)})){
+      if(run.status==="complete"&&base.status!=="complete")onExit();
     }else state=read();
     render();
   }
