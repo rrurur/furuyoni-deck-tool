@@ -150,7 +150,7 @@
   .tri-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
   .tri-check{display:flex;align-items:center;gap:4px;margin-top:10px;}
   #triathlonPanel{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);}
-  .tri-title{font-weight:700;margin-bottom:8px;}
+  .tri-title{font-weight:700;margin-bottom:8px;display:flex;align-items:baseline;gap:12px;}
   .tri-label{font-size:12px;color:#555;margin:10px 0 5px;}
   .tri-options{display:flex;gap:7px;}
   .tri-options button{flex:1;min-width:0;border:1px solid #bbb;background:#fff;color:#333;border-radius:7px;padding:9px 4px;}
@@ -553,7 +553,7 @@
       <div class="tri-row"><button type="button" id="randomTwo">ランダム2柱</button><button type="button" id="randomThree">ランダム3柱</button></div>
       <label class="tri-check"><input type="checkbox" id="triathlonToggle"> トライアスロン</label>
       <section id="triathlonPanel" hidden>
-        <div class="tri-title">フォーマット</div>
+        <div class="tri-title">フォーマット<span id="triathlonPoolLabel"></span></div>
         <div class="tri-label">対戦ルール</div>
         <select id="triathlonRule" hidden><option value="2">通常（2柱）</option><option value="3">三拾一捨</option></select>
         <div class="tri-options"><button type="button" data-tri-control="triathlonRule" data-value="2">通常（2柱）</button><button type="button" data-tri-control="triathlonRule" data-value="3">三拾一捨</button></div>
@@ -685,7 +685,7 @@
   const config = await fetch("./season_config.json", { cache: "no-store" })
     .then(response => response.ok ? response.json() : ({}))
     .catch(() => ({}));
-  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-manual-07");
+  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-manual-08");
   await import(`./script.js?v=${version}`);
 </script>
 </body>
