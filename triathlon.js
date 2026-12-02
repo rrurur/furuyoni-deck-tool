@@ -51,7 +51,14 @@ export function applyResult(run,attempt,key,now=Date.now()){
   const completed=new Set(run.completed);
   if(attempt.kind==="win")adopted.forEach(n=>completed.add(n));
   const finished=run.targets.every(n=>completed.has(n));
-  return {...run,completed:[...completed],records:[...run.records,{key,kind:attempt.kind,candidates:candidates.slice(),adopted:adopted.slice(),timeMs:attempt.timeMs||now}],endedAt:finished?now:null,status:finished?"complete":"active"};
+  const records=[...run.records,{key,kind:attempt.kind,candidates:candidates.slice(),adopted:adopted.slice(),timeMs:attempt.timeMs||now}];
+  // Chronological completion: last of the first winning timestamps, not upload time.
+  const firstWins=new Map();
+  for(const r of records)if(r.kind==="win")for(const n of r.adopted){
+    if(!firstWins.has(n)||r.timeMs<firstWins.get(n))firstWins.set(n,r.timeMs);
+  }
+  const endedAt=finished?Math.max(...run.targets.map(n=>firstWins.get(n)||now)):null;
+  return {...run,completed:[...completed],records,endedAt,status:finished?"complete":"active"};
 }
 
 export function resultKey(attempt,id) {
@@ -69,7 +76,7 @@ export function legacyTarots(tarots,paths) {
   });
 }
 
-export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,canChange,labelOf}){
+export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,canChange,canDraw=canChange,labelOf,onProgress=()=>{}}){
   const $=id=>document.getElementById(id);
   const toggle=$("triathlonToggle"),panel=$("triathlonPanel"),rule=$("triathlonRule"),season=$("triathlonSeason"),pool=$("triathlonPool"),start=$("triathlonStart"),end=$("triathlonEnd"),r2=$("randomTwo"),r3=$("randomThree"),status=$("triathlonStatus"),remaining=$("triathlonRemaining"),completed=$("triathlonCompleted"),clock=$("triathlonClock"),history=$("triathlonHistory");
   let account="",state={enabled:false,run:null,history:[]},notice="";
@@ -86,8 +93,13 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     if(running){rule.value=String(run.format.count);season.value=run.format.season;pool.value=run.format.pool;}
     rule.disabled=season.disabled=pool.disabled=!!running;
     start.disabled=!!running;end.disabled=!running;
-    r2.disabled=state.enabled&&(!isActive||run.format.count!==2);
-    r3.disabled=state.enabled&&(!isActive||run.format.count!==3);
+    r2.disabled=!!(isActive&&run.format.count!==2);
+    r3.disabled=!!(isActive&&run.format.count!==3);
+    for(const [id,select] of [["triathlonRule",rule],["triathlonSeason",season],["triathlonPool",pool]]){
+      for(const b of document.querySelectorAll?.('[data-tri-control="'+id+'"]')||[]){
+        b.disabled=select.disabled;b.setAttribute("aria-pressed",String(b.dataset.value===select.value));
+      }
+    }
     status.textContent=notice||(run?`${run.status==="complete"?"チャレンジ成功":run.status==="ended"?"終了":state.enabled?"挑戦中":"一時停止"}　${run.completed.length}/${run.targets.length}柱　${run.records.filter(r=>r.kind==="win").length}勝 ${run.records.filter(r=>r.kind==="loss").length}敗`:"フォーマットを選択して開始してください。");
     const done=new Set(run?.completed||[]);
     const labels=names=>names.map(labelOf).join("　")||"—";
@@ -99,6 +111,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
       line.textContent=`${old.format.count===3?"三拾一捨":"通常"}／${old.format.season==="1-2"?"再演1-2":"10-2"}／${({complete:"完全",origin:"起源",classic:"古典"})[old.format.pool]}　${old.completed.length}/${old.targets.length}柱　${fmtTime(old.startedAt)} ～ ${fmtTime(old.endedAt)}　${duration((old.endedAt||old.startedAt)-old.startedAt)}`;
       history.appendChild(line);
     }
+    onProgress(state.enabled?run?.completed||[]:[]);
     tick();
   }
   function changeAccount(uid){account=uid||"";state=read();notice="";if(active())onFormat(active().format);render();}
@@ -108,24 +121,31 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     const next={...read(),enabled:toggle.checked};
     if(write(next)){notice="";if(active())onFormat(active().format);else if(wasActive)onExit();}render();
   });
-  start.addEventListener("click",()=>{
-    if(!canChange())return;
-    const latest=read();if(latest.run?.status==="active")return;
-    const f={count:Number(rule.value),season:season.value,pool:pool.value};
-    const p=poolFor(f);if(new Set(p.map(tarotGroup)).size<f.count){notice="使用可能なメガミが不足しています。";render();return;}
+  function begin(count=Number(rule.value)){
+    if(!canChange())return false;
+    const latest=read();if(latest.run?.status==="active")return false;
+    const f={count,season:season.value,pool:pool.value};
+    rule.value=String(count);
+    const p=poolFor(f);if(new Set(p.map(tarotGroup)).size<f.count){notice="使用可能なメガミが不足しています。";render();return false;}
     const now=Date.now(),id=globalThis.crypto?.randomUUID?.()||`${now}-${Math.random()}`;
     const next={enabled:true,run:makeRun(f,p,now,id),history:[...latest.history,...(latest.run?[latest.run]:[])]};
-    if(write(next)){notice="";onFormat(f);}render();
-  });
+    const ok=write(next);if(ok){notice="";onFormat(f);}render();return ok;
+  }
+  start.addEventListener("click",()=>begin());
+  for(const b of document.querySelectorAll?.("[data-tri-control]")||[]){b.addEventListener("click",()=>{const select=$(b.dataset.triControl);if(!select.disabled){select.value=b.dataset.value;render();}});}
   end.addEventListener("click",()=>{
     if(!canChange())return;
     const latest=read();if(latest.run?.status!=="active"||!confirm("現在のトライアスロンを終了しますか？"))return;
     if(write({...latest,run:{...latest.run,status:"ended",endedAt:Date.now()}})){notice="";onExit();}render();
   });
   function draw(count){
-    if(!canChange())return;
-    state=read();const run=active();
-    if(state.enabled&&(!run||run.format.count!==count)){notice="先に対応するフォーマットで開始してください。";render();return;}
+    if(!canDraw()){alert("対戦記録の保存・読込中です。操作完了後に選択してください。");return;}
+    state=read();
+    if(state.enabled&&!active()){
+      if(!begin(count))return;
+    }
+    const run=active();
+    if(run&&run.format.count!==count){notice="進行中のルールに対応するランダムボタンを使用してください。";render();return;}
     const choices=randomTarots(run?poolFor(run.format).filter(t=>run.targets.includes(t.name)):ordinaryPool(),count,run?.completed||[]);
     if(!choices.length){notice="使用可能なメガミが不足しています。";render();return;}
     notice="";onPick(choices,run?.format||null);render();
@@ -155,5 +175,5 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
   }});
   setInterval(tick,1000);
   render();
-  return {changeAccount,activeFormat:()=>active()?.format||null,render,capture,record};
+  return {changeAccount,activeFormat:()=>active()?.format||null,completedNames:()=>state.enabled?state.run?.completed||[]:[],render,capture,record};
 }
