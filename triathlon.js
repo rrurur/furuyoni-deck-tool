@@ -83,6 +83,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
   const key=()=>`furuyoni_triathlon_v1:${account||"local"}`;
   const read=()=>{try{const v=JSON.parse(localStorage.getItem(key())||"null");return v&&Array.isArray(v.history)?v:{enabled:false,run:null,history:[]};}catch{return {enabled:false,run:null,history:[]};}};
   const write=next=>{try{localStorage.setItem(key(),JSON.stringify(next));state=next;return true;}catch(e){notice="トライアスロンの保存に失敗しました。";console.error(e);return false;}};
+  const successHistory=(items,run)=>[...new Map([...items,...(run?[run]:[])].filter(r=>r?.status==="complete").map(r=>[r.id,r])).values()];
   const active=()=>state.enabled&&state.run?.status==="active"?state.run:null;
   const fmtTime=n=>n?new Date(n).toLocaleString("ja-JP"):"—";
   function duration(ms){let t=Math.max(0,Math.floor(ms/1000));return `${Math.floor(t/3600)}:${String(Math.floor(t/60)%60).padStart(2,"0")}:${String(t%60).padStart(2,"0")}`;}
@@ -106,7 +107,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     remaining.textContent=run?`未達成：${labels(run.targets.filter(n=>!done.has(n)))}`:"";
     completed.textContent=run?`チャレンジ成功：${labels(run.targets.filter(n=>done.has(n)))}`:"";
     history.replaceChildren();
-    for(const old of state.history.slice().reverse()){
+    for(const old of successHistory(state.history,state.run).reverse()){
       const line=document.createElement("div");
       line.textContent=`${old.format.count===3?"三拾一捨":"通常"}／${old.format.season==="1-2"?"再演1-2":"10-2"}／${({complete:"完全",origin:"起源",classic:"古典"})[old.format.pool]}　${old.completed.length}/${old.targets.length}柱　${fmtTime(old.startedAt)} ～ ${fmtTime(old.endedAt)}　${duration((old.endedAt||old.startedAt)-old.startedAt)}`;
       history.appendChild(line);
@@ -128,7 +129,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     rule.value=String(count);
     const p=poolFor(f);if(new Set(p.map(tarotGroup)).size<f.count){notice="使用可能なメガミが不足しています。";render();return false;}
     const now=Date.now(),id=globalThis.crypto?.randomUUID?.()||`${now}-${Math.random()}`;
-    const next={enabled:true,run:makeRun(f,p,now,id),history:[...latest.history,...(latest.run?[latest.run]:[])]};
+    const next={enabled:true,run:makeRun(f,p,now,id),history:successHistory(latest.history,latest.run)};
     const ok=write(next);if(ok){notice="";onFormat(f);}render();return ok;
   }
   start.addEventListener("click",()=>begin());
@@ -140,9 +141,9 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
   });
   reset.addEventListener("click",()=>{
     if(!canChange())return;
-    const latest=read();if(!latest.run||!confirm("現在のトライアスロンの進捗と計測をリセットしますか？ 保存済みの対戦記録と過去のチャレンジは残ります。"))return;
+    const latest=read();if(!latest.run)return;
     const wasActive=!!active();
-    const history=[...latest.history,...(latest.run.status==="complete"||latest.run.status==="ended"?[latest.run]:[])];
+    const history=successHistory(latest.history,latest.run);
     if(write({...latest,run:null,history})){notice="";if(wasActive)onExit();}render();
   });
   function draw(count){
@@ -153,7 +154,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     if(run&&run.format.count!==count){notice="進行中のルールに対応するランダムボタンを使用してください。";render();return;}
     const choices=randomTarots(run?poolFor(run.format).filter(t=>run.targets.includes(t.name)):ordinaryPool(),count,run?.completed||[]);
     if(!choices.length){notice="使用可能なメガミが不足しています。";render();return;}
-    notice=state.enabled&&!run?"開始前のランダム選択です。計測は開始ボタンから始まります。":"";onPick(choices,run?.format||null);render();
+    notice="";onPick(choices,run?.format||null);render();
   }
   r2.addEventListener("click",()=>draw(2));r3.addEventListener("click",()=>draw(3));
   function capture({candidates,adopted,kind,season,pool,timeMs}){
@@ -169,7 +170,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     // Captured at successful recording initiation; never attach it to another run.
     if(!latest.enabled||latest.run?.id!==attempt.runId)return;
     const run=applyResult(latest.run,attempt,resultKey(attempt,id));
-    if(run!==latest.run&&write({...latest,run})){
+    if(run!==latest.run&&write({...latest,run,history:successHistory(latest.history,run)})){
       notice="";if(run.status==="complete")onExit();
     }else state=read();
     render();
