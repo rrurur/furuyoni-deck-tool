@@ -12,8 +12,8 @@ export function triathlonPool(tarots,replayNames,legacyNames,format) {
   return tarots.filter(t=>{
     if(format.season==="10-2"){
       if(!old(t))return false;
-      if(format.pool==="origin")return Number(tarotGroup(t))<=12&&origin(t);
-      return true;
+      if(format.pool==="classic")return true;
+      return replay.has(t.name)&&(format.pool!=="origin"||origin(t));
     }
     if(format.pool==="classic")return true;
     return replay.has(t.name)&&(format.pool!=="origin"||origin(t));
@@ -104,8 +104,9 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
   function changeAccount(uid){account=uid||"";state=read();notice="";if(active())onFormat(active().format);render();}
   toggle.addEventListener("change",()=>{
     if(!canChange()){toggle.checked=state.enabled;return;}
+    const wasActive=!!active();
     const next={...read(),enabled:toggle.checked};
-    if(write(next)){notice="";if(active())onFormat(active().format);else onExit();}render();
+    if(write(next)){notice="";if(active())onFormat(active().format);else if(wasActive)onExit();}render();
   });
   start.addEventListener("click",()=>{
     if(!canChange())return;
@@ -148,7 +149,10 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     }else state=read();
     render();
   }
-  window.addEventListener("storage",e=>{if(e.key===key()){state=read();render();}});
+  window.addEventListener("storage",e=>{if(e.key===key()){
+    const before=active()?.id;state=read();const after=active()?.id;
+    if(after&&after!==before)onFormat(active().format);else if(before&&!after)onExit();render();
+  }});
   setInterval(tick,1000);
   render();
   return {changeAccount,activeFormat:()=>active()?.format||null,render,capture,record};
