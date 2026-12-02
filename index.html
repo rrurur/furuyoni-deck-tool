@@ -598,7 +598,6 @@
       <input id="replayFile" type="file" accept=".reply,application/octet-stream" hidden>
       <button id="replayPreviewBtn" type="button" hidden>リプレイ</button>
       <button id="saveBtn" type="button">保存</button>
-      <button id="steamLinkBtn" type="button" hidden disabled>Steam連携</button>
       <button id="replayGzipMigrateBtn" type="button" hidden>保存済み旧リプレイをすべて整理</button>
       <span id="replayGzipMigrateState" hidden></span>
       <span id="saveStatus" aria-live="polite"></span>
@@ -677,9 +676,6 @@
 <div class="commons-credit">
   <span id="commonsCreditText">ふるよに再演コモンズ/BakaFire,TOKIAME（ふるよにコモンズ作成）</span><br>
   URL：<a id="commonsCreditLink" href="https://furuyoni.sekiseiro.com/re/add-contents/commons/" target="_blank" rel="noopener">https://furuyoni.sekiseiro.com/re/add-contents/commons/</a>
-  <div style="font-size:11px; margin-top:6px;">
-    ふるよに用リプレイ自動投稿：<a href="https://github.com/rrurur/furuyoni-replay-auto-post/releases/download/v0.1.6/furuyoni_auto_post_v0.1.6.zip" target="_blank" rel="noopener">furuyoni_auto_post_v0.1.6.zip</a>
-  </div>
 </div>
 
 <script type="text/javascript">blogparts={"base":"https://www.dlsite.com/","type":"circle","site":"home","circle_key":"yost","query":{"keyword_maker_name":"RG62982","order":"rate_d","ana_flg":"all","options":["-GRO","-MEN"]},"title":"PR","display":"horizontal","detail":"1","column":"h","image":"small","count":"3","wrapper":"1","autorotate":true,"aid":"fururu"}</script><script type="text/javascript" src="https://www.dlsite.com/js/blogparts.js" charset="UTF-8"></script>
@@ -688,7 +684,7 @@
   const config = await fetch("./season_config.json", { cache: "no-store" })
     .then(response => response.ok ? response.json() : ({}))
     .catch(() => ({}));
-  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-06");
+  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-manual-07");
   await import(`./script.js?v=${version}`);
 </script>
 </body>
