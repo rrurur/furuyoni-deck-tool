@@ -100,6 +100,21 @@ const SHARED_CARD_ASSET_PATHS = Object.freeze({
   "re_02/04__saine/tokoyo_a1_n_1/4":"na_02_saine_a1_n_1",
   "re_02_saine_a1_n_1":"na_02_saine_a1_n_1"
 });
+// Known replay-code compatibility aliases; never apply to the 10-2 archive.
+const REPLAY_CARD_ALIASES=Object.freeze({
+  "na_01_yurina_a2_n_2": "na_01_yurina_a2_n_3",
+  "na_04_tokoyo_a2_n_2": "na_04_tokoyo_a2_n_3",
+  "na_05_oboro_a1_n_3": "na_05_oboro_a1_n_4",
+  "na_08_hagane_a1_n_2": "na_08_hagane_a1_n_7"
+});
+export function canonicalReplayImagePath(path){
+  const raw=String(path||"");
+  const match=raw.match(/^images\/(?:na|re)_(\d{2}_[a-z]+_a[12]_[ns]_\d+)(?:(?:_rework|_s\d+(?:_\d+)?))*\.png$/i);
+  if(!match)return raw;
+  const target=REPLAY_CARD_ALIASES["na_"+match[1].toLowerCase()];
+  return target?"images/"+target+".png":raw;
+}
+
 export function cardCodeToPath(code,assetIndex,legacy=false){
   if(!code) return "";
   const s=String(code).trim().toLowerCase().replaceAll("-","_");
@@ -109,11 +124,12 @@ export function cardCodeToPath(code,assetIndex,legacy=false){
     return resolveCardAssetPath(`images/${SHARED_CARD_ASSET_PATHS[s]}.png`,assetIndex);
   }
   if(s.startsWith("re_")){
-    return resolveCardAssetPath(`images/na_${s.slice(3)}.png`,assetIndex);
+    const path=`images/na_${s.slice(3)}.png`;
+    return resolveCardAssetPath(legacy?path:canonicalReplayImagePath(path),assetIndex);
   }
   const base=s.replace(/_s\d+(?:_\d+)?$/i,"");
-  if(LEGACY_TO_CURRENT_ASSET[base]) return `images/${LEGACY_TO_CURRENT_ASSET[base]}.png`;
-  return resolveCardAssetPath(`images/${s}.png`,assetIndex);
+  if(LEGACY_TO_CURRENT_ASSET[base]) return resolveCardAssetPath(`images/${LEGACY_TO_CURRENT_ASSET[base]}.png`,assetIndex);
+  return resolveCardAssetPath(legacy?`images/${s}.png`:canonicalReplayImagePath(`images/${s}.png`),assetIndex);
 }
 
 function firstGameState(data){
