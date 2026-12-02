@@ -144,6 +144,26 @@
     filter: grayscale(100%) brightness(0.7);
   }
 
+  #myTarotList img.triathlon-cleared{filter:grayscale(100%) brightness(.42);opacity:.8;}
+  #myTarotList img.triathlon-cleared.selected{filter:grayscale(100%) brightness(.42);outline:2px solid #087cc1;outline-offset:-2px;}
+  .triathlon-controls{margin-top:12px;max-width:520px;font-size:13px;}
+  .tri-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .tri-check{display:flex;align-items:center;gap:4px;}
+  #triathlonPanel{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);}
+  .tri-title{font-weight:700;margin-bottom:8px;}
+  .tri-label{font-size:12px;color:#555;margin:10px 0 5px;}
+  .tri-options{display:flex;gap:7px;}
+  .tri-options button{flex:1;min-width:0;border:1px solid #bbb;background:#fff;color:#333;border-radius:7px;padding:9px 4px;}
+  .tri-options button[aria-pressed="true"]{background:#e8f3fc;border-color:#087cc1;color:#075e9b;font-weight:700;}
+  .tri-options button:disabled{cursor:default;}
+  .tri-options button:disabled:not([aria-pressed="true"]),.tri-row button:disabled{opacity:.42;cursor:not-allowed;}
+  .tri-actions{margin-top:16px;}
+  #triathlonStart{background:#087cc1;color:#fff;border-color:#087cc1;}
+  #triathlonStart:disabled,#triathlonEnd:disabled{opacity:.42;}
+  .tri-status{font-weight:700;margin:12px 0 6px;}
+  .tri-clock{white-space:normal;font-variant-numeric:tabular-nums;line-height:1.65;}
+  .tri-list{overflow-wrap:anywhere;line-height:1.7;margin:7px 0;}
+  #triathlonPanel details{margin-top:10px;}
   .selected-slots{
     min-height: 1px;
     box-sizing:border-box;
@@ -521,29 +541,33 @@
 
   <div class="panel">
     <div id="myTarotList" class="tarot-list"></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">
-      <button type="button" id="randomTwo">ランダム2柱</button>
-      <button type="button" id="randomThree">ランダム3柱</button>
-      <label><input type="checkbox" id="triathlonToggle"> トライアスロン</label>
-    </div>
-    <section id="triathlonPanel" hidden style="margin-top:8px;padding-top:8px;border-top:1px solid #ddd;font-size:13px;">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <label>ルール <select id="triathlonRule"><option value="2">通常（2柱）</option><option value="3">三拾一捨</option></select></label>
-        <label>シーズン <select id="triathlonSeason"><option value="1-2">再演1-2</option><option value="10-2">10-2</option></select></label>
-        <label>プール <select id="triathlonPool"><option value="complete">完全</option><option value="origin">起源</option><option value="classic">古典</option></select></label>
-        <button type="button" id="triathlonStart">開始</button><button type="button" id="triathlonEnd">終了</button>
-      </div>
-      <div id="triathlonStatus" style="margin:8px 0 4px;font-weight:bold;"></div>
-      <div id="triathlonClock" style="font-variant-numeric:tabular-nums;"></div>
-      <div id="triathlonRemaining" style="margin-top:6px;line-height:1.7;overflow-wrap:anywhere;"></div>
-      <div id="triathlonCompleted" style="line-height:1.7;overflow-wrap:anywhere;"></div>
-      <details style="margin-top:6px;"><summary>過去のチャレンジ</summary><div id="triathlonHistory"></div></details>
-    </section>
+
   </div>
 
   <div>
     <div id="mySelectedSlots" class="selected-slots"></div>
     <div id="pairStatLine"></div>
+    <div class="panel triathlon-controls">
+      <div class="tri-row"><button type="button" id="randomTwo">ランダム2柱</button><button type="button" id="randomThree">ランダム3柱</button><label class="tri-check"><input type="checkbox" id="triathlonToggle"> トライアスロン</label></div>
+      <section id="triathlonPanel" hidden>
+        <div class="tri-title">フォーマット</div>
+        <div class="tri-label">対戦ルール</div>
+        <select id="triathlonRule" hidden><option value="2">通常（2柱）</option><option value="3">三拾一捨</option></select>
+        <div class="tri-options"><button type="button" data-tri-control="triathlonRule" data-value="2">通常（2柱）</button><button type="button" data-tri-control="triathlonRule" data-value="3">三拾一捨</button></div>
+        <div class="tri-label">シーズン</div>
+        <select id="triathlonSeason" hidden><option value="1-2">再演1-2</option><option value="10-2">10-2</option></select>
+        <div class="tri-options"><button type="button" data-tri-control="triathlonSeason" data-value="1-2">再演1-2</button><button type="button" data-tri-control="triathlonSeason" data-value="10-2">10-2</button></div>
+        <div class="tri-label">カードプール</div>
+        <select id="triathlonPool" hidden><option value="complete">完全</option><option value="origin">起源</option><option value="classic">古典</option></select>
+        <div class="tri-options"><button type="button" data-tri-control="triathlonPool" data-value="complete">完全戦</button><button type="button" data-tri-control="triathlonPool" data-value="origin">起源戦</button><button type="button" data-tri-control="triathlonPool" data-value="classic">古典戦</button></div>
+        <div class="tri-options tri-actions"><button type="button" id="triathlonStart">開始</button><button type="button" id="triathlonEnd">終了</button></div>
+        <div id="triathlonStatus" class="tri-status"></div>
+        <div id="triathlonClock" class="tri-clock"></div>
+        <div id="triathlonRemaining" class="tri-list"></div>
+        <div id="triathlonCompleted" class="tri-list"></div>
+        <details><summary>過去のチャレンジ</summary><div id="triathlonHistory"></div></details>
+      </section>
+    </div>
   </div>
 
   <div class="panel card-area">
@@ -665,7 +689,7 @@
   const config = await fetch("./season_config.json", { cache: "no-store" })
     .then(response => response.ok ? response.json() : ({}))
     .catch(() => ({}));
-  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-02");
+  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-03");
   await import(`./script.js?v=${version}`);
 </script>
 </body>
