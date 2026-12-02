@@ -588,11 +588,12 @@
       <label for="filterPeriod">期間</label>
       <select id="filterPeriod">
         <option value="1d">1日</option>
+        <option value="3d" selected>3日</option>
         <option value="1w">1週間</option>
         <option value="1m">1か月</option>
         <option value="3m">3か月</option>
         <option value="1y">1年</option>
-        <option value="auto" selected>自動（対戦集中）</option>
+        <option value="auto">自動（対戦集中）</option>
         <option value="all">すべて</option>
       </select>
 
@@ -646,7 +647,7 @@
   const config = await fetch("./season_config.json", { cache: "no-store" })
     .then(response => response.ok ? response.json() : ({}))
     .catch(() => ({}));
-  const version = encodeURIComponent(config.assetVersion || "fallback");
+  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01");
   await import(`./script.js?v=${version}`);
 </script>
 </body>
