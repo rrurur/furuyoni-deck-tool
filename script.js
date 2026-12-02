@@ -40,7 +40,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
 import { firebaseConfig, appCheckConfig } from "./firebaseConfig.js";
-import { decodeReply, extractReplayFormData, encodeCompactReplyData } from "./replay-import.js?v=20261202-triathlon-01";
+import { decodeReply, extractReplayFormData, encodeCompactReplyData, canonicalReplayImagePath } from "./replay-import.js?v=20261202-card-alias-02";
 import {
   encodeReplayForStorage,
   decodeStoredReplayBytes,
@@ -567,7 +567,9 @@ function resolveTarotImagePath(tarotPath){
   return resolveAssetPath(tarotPath, CURRENT_SEASON);
 }
 function applyCardImage(img, cardPath, season=CURRENT_SEASON){
-  applyAssetImageFallback(img, cardPath, season, ASSET_IMAGE_CONFIG);
+  const normalized=normalizeSeason(season);
+  const path=normalized===CURRENT_SEASON||normalized==="再演"?canonicalReplayImagePath(cardPath):cardPath;
+  applyAssetImageFallback(img, path, season, ASSET_IMAGE_CONFIG);
 }
 function applyTarotImage(img, tarotPath, season=CURRENT_SEASON){
   applyAssetImageFallback(img, tarotPath, season, ASSET_IMAGE_CONFIG);
@@ -589,6 +591,8 @@ function resolveStoredCardPath(path, id, season){
   const isReplaySeason = normalizedSeason === CURRENT_SEASON || normalizedSeason === "再演";
   if (!isReplaySeason) return original;
 
+  const alias=canonicalReplayImagePath(original);
+  if(alias!==original&&cardPathById.includes(alias))return alias;
   const canonical = canonicalCardAssetPath(original);
   if (canonical !== original && cardPathById.includes(canonical)) return canonical;
 
