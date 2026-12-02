@@ -107,18 +107,17 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     if(running){rule.value=String(run.format.count);season.value=run.format.season;}
     rule.disabled=season.disabled=!!running;
     start.disabled=!!running;end.disabled=!running;reset.disabled=!run;
-    r2.disabled=!!(isActive&&run.format.count!==2);
-    r3.disabled=!!(isActive&&run.format.count!==3);
+    r2.disabled=r3.disabled=false;
     for(const [id,select] of [["triathlonRule",rule],["triathlonSeason",season]]){
       for(const b of document.querySelectorAll?.('[data-tri-control="'+id+'"]')||[]){
         b.disabled=select.disabled;b.setAttribute("aria-pressed",String(b.dataset.value===select.value));
       }
     }
-    status.textContent=(run?`${run.status==="complete"?"チャレンジ成功":run.status==="ended"?"終了":state.enabled?"挑戦中":"一時停止"}　${run.completed.length}/${run.targets.length}柱　${run.records.filter(r=>r.kind==="win").length}勝 ${run.records.filter(r=>r.kind==="loss").length}敗`:"");
+    status.textContent=(run?`${run.status==="complete"?"達成":run.status==="ended"?"終了":state.enabled?"挑戦中":"一時停止"}　${run.completed.length}/${run.targets.length}柱　${run.records.filter(r=>r.kind==="win").length}勝 ${run.records.filter(r=>r.kind==="loss").length}敗`:"");
     const done=new Set(run?.completed||[]);
     const labels=names=>names.map(labelOf).join("　")||"—";
     remaining.textContent=run?`未達成：${labels(run.targets.filter(n=>!done.has(n)))}`:"";
-    completed.textContent=run?`チャレンジ成功：${labels(run.targets.filter(n=>done.has(n)))}`:"";
+    completed.textContent=run?`達成：${labels(run.targets.filter(n=>done.has(n)))}`:"";
     history.replaceChildren();
     for(const old of successHistory(state.history,state.run).reverse()){
       const line=document.createElement("div");
@@ -164,7 +163,6 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     state=read();
     // Random selection must never create a run or start its timer.
     const run=active();
-    if(run&&run.format.count!==count){render();return;}
     const choices=randomTarots(run?poolFor(run.format).filter(t=>run.targets.includes(t.name)):ordinaryPool(),count,run?.completed||[]);
     if(!choices.length){render();return;}
     onPick(choices,run?.format||null);render();
