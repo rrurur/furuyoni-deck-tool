@@ -49,3 +49,14 @@ jobs:
             .github/workflows/replay-image-regression.yml
           include-hidden-files: true
           retention-days: 1
+
+      - name: Package UI cleanup
+        if: github.event.head_commit.message == 'Remove unsolicited deck tool UI commentary'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Furuyoni_DeckTool_UICleanup_20261202
+          path: |
+            script.js
+            index.html
+            AGENTS.md
+          retention-days: 1

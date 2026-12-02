@@ -1124,7 +1124,7 @@ function setupReplayMigrationTestControl(){
     const initialTargets=replayMaintenanceTargets();
     const total=initialTargets.length;
     if(!total){refreshState();return;}
-    if(!confirm(`保存済み旧リプレイ ${total}件を順番に整理します。\n\n各リプレイごとに、圧縮後のデータを読み戻して元データと完全一致することを確認してから切り替えます。\n1件でも失敗した場合はそこで停止し、失敗したリプレイの旧データは残します。\n\n続行しますか？`)) return;
+    if(!confirm(`旧リプレイ ${total}件を整理しますか？`)) return;
 
     button.disabled=true;
     let completed=0,compressed=0,timeOnly=0,totalRaw=0,totalStored=0;
@@ -1158,12 +1158,12 @@ function setupReplayMigrationTestControl(){
 
       if(failed){
         const label=String(failed.target?.deckName||failed.target?.id||"不明");
-        alert(`旧リプレイの一括整理を途中で停止しました。\n\n完了: ${completed}/${total}件\n失敗: ${label}\n${failed.error?.message||String(failed.error)}\n\n失敗したリプレイは旧データのまま残しています。完了済みのものだけ整理済みです。`);
+        alert(`旧リプレイの一括整理を途中で停止しました。\n\n完了: ${completed}/${total}件\n失敗: ${label}\n${failed.error?.message||String(failed.error)}`);
       }else{
         const sizeText=compressed>0
           ? `\n圧縮対象: ${compressed}件\n${totalRaw.toLocaleString()} bytes → ${totalStored.toLocaleString()} bytes`
           : "";
-        alert(`保存済み旧リプレイの整理が完了しました。\n\n完了: ${completed}件\n時刻反映のみ: ${timeOnly}件${sizeText}\n\n各リプレイは元データとの一致確認後に切り替えています。`);
+        alert(`保存済み旧リプレイの整理が完了しました。\n\n完了: ${completed}件\n時刻反映のみ: ${timeOnly}件${sizeText}`);
       }
     }finally{
       refreshState();
@@ -1430,7 +1430,7 @@ async function ensureHandleOnFirstLogin(user, userDoc){
 
   const def = normalizeHandle(user.displayName || "");
   while (true){
-    const raw = prompt("初回ログイン：アカウント名(@)を入力してください（Gmailは表示に使いません）", def);
+    const raw = prompt("アカウント名(@)", def);
     if (raw === null) break;
     const h = normalizeHandle(raw);
     if (!h) { alert("空欄は不可です。"); continue; }
@@ -1985,7 +1985,7 @@ async function exportDeckPng(){
     a.click();
   }catch(e){
     console.error(e);
-    alert("PNG出力に失敗しました（画像パス/配置を確認してください）");
+    alert("PNG出力に失敗しました。");
   }
 }
 
@@ -2254,7 +2254,7 @@ async function saveDeck(){
       }
       if(triLocalId)triathlon?.record(triAttempt,triLocalId);
       renderRightStatsAndHistory();
-      setSaveStatus("保存しました","ok");
+      setSaveStatus("");
     } finally {
       if (elSaveBtn) elSaveBtn.disabled = false;
     }
@@ -2360,7 +2360,7 @@ async function saveDeck(){
   clearFirestoreReadCache();
   await refreshUserPlays();
   renderRightStatsAndHistory();
-  setSaveStatus("保存しました","ok");
+  setSaveStatus("");
   if (elSaveBtn) elSaveBtn.disabled = false;
 }
 

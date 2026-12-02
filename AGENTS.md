@@ -34,3 +34,4 @@ The production static replay examples live in this repository under `r/`. For fu
 - While a triathlon challenge is active and enabled, accept otherwise eligible replay records regardless of the original match date, retaining that date.
 - Deleting a match in the right-hand history must also remove its triathlon record and recalculate wins, losses, cleared goddesses, and completion. Keep other matches and archived source data intact.
 - Keep the existing explicit start/end controls, selected format, and duplicate-replay protection.
+- Apply the no-unsolicited-comment rule to every Furuyoni tool, including maintenance and research UI. Keep only required controls, actual results, essential state/error messages, user-authored notes, and required credits. No tutorials, implementation commentary, advice or redundant success messages on the screen. Preserve underlying functionality and data.
