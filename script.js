@@ -1,4 +1,4 @@
-import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-04";
+import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-05";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
