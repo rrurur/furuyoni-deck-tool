@@ -76,9 +76,9 @@ export function legacyTarots(tarots,paths) {
   });
 }
 
-export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,canChange,canDraw=canChange,labelOf,onProgress=()=>{}}){
+export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,canChange,canDraw=canChange,labelOf,getPool=()=>"complete",onProgress=()=>{}}){
   const $=id=>document.getElementById(id);
-  const toggle=$("triathlonToggle"),panel=$("triathlonPanel"),rule=$("triathlonRule"),season=$("triathlonSeason"),pool=$("triathlonPool"),start=$("triathlonStart"),end=$("triathlonEnd"),r2=$("randomTwo"),r3=$("randomThree"),status=$("triathlonStatus"),remaining=$("triathlonRemaining"),completed=$("triathlonCompleted"),clock=$("triathlonClock"),history=$("triathlonHistory");
+  const toggle=$("triathlonToggle"),panel=$("triathlonPanel"),rule=$("triathlonRule"),season=$("triathlonSeason"),start=$("triathlonStart"),end=$("triathlonEnd"),reset=$("triathlonReset"),r2=$("randomTwo"),r3=$("randomThree"),status=$("triathlonStatus"),remaining=$("triathlonRemaining"),completed=$("triathlonCompleted"),clock=$("triathlonClock"),history=$("triathlonHistory");
   let account="",state={enabled:false,run:null,history:[]},notice="";
   const key=()=>`furuyoni_triathlon_v1:${account||"local"}`;
   const read=()=>{try{const v=JSON.parse(localStorage.getItem(key())||"null");return v&&Array.isArray(v.history)?v:{enabled:false,run:null,history:[]};}catch{return {enabled:false,run:null,history:[]};}};
@@ -90,12 +90,12 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
   function render(){
     const run=state.run,isActive=!!active(),running=run?.status==="active";
     toggle.checked=state.enabled;panel.hidden=!state.enabled;
-    if(running){rule.value=String(run.format.count);season.value=run.format.season;pool.value=run.format.pool;}
-    rule.disabled=season.disabled=pool.disabled=!!running;
-    start.disabled=!!running;end.disabled=!running;
+    if(running){rule.value=String(run.format.count);season.value=run.format.season;}
+    rule.disabled=season.disabled=!!running;
+    start.disabled=!!running;end.disabled=!running;reset.disabled=!run;
     r2.disabled=!!(isActive&&run.format.count!==2);
     r3.disabled=!!(isActive&&run.format.count!==3);
-    for(const [id,select] of [["triathlonRule",rule],["triathlonSeason",season],["triathlonPool",pool]]){
+    for(const [id,select] of [["triathlonRule",rule],["triathlonSeason",season]]){
       for(const b of document.querySelectorAll?.('[data-tri-control="'+id+'"]')||[]){
         b.disabled=select.disabled;b.setAttribute("aria-pressed",String(b.dataset.value===select.value));
       }
@@ -124,7 +124,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
   function begin(count=Number(rule.value)){
     if(!canChange())return false;
     const latest=read();if(latest.run?.status==="active")return false;
-    const f={count,season:season.value,pool:pool.value};
+    const f={count,season:season.value,pool:getPool()};
     rule.value=String(count);
     const p=poolFor(f);if(new Set(p.map(tarotGroup)).size<f.count){notice="使用可能なメガミが不足しています。";render();return false;}
     const now=Date.now(),id=globalThis.crypto?.randomUUID?.()||`${now}-${Math.random()}`;
@@ -138,17 +138,22 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     const latest=read();if(latest.run?.status!=="active"||!confirm("現在のトライアスロンを終了しますか？"))return;
     if(write({...latest,run:{...latest.run,status:"ended",endedAt:Date.now()}})){notice="";onExit();}render();
   });
+  reset.addEventListener("click",()=>{
+    if(!canChange())return;
+    const latest=read();if(!latest.run||!confirm("現在のトライアスロンの進捗と計測をリセットしますか？ 保存済みの対戦記録と過去のチャレンジは残ります。"))return;
+    const wasActive=!!active();
+    const history=[...latest.history,...(latest.run.status==="complete"||latest.run.status==="ended"?[latest.run]:[])];
+    if(write({...latest,run:null,history})){notice="";if(wasActive)onExit();}render();
+  });
   function draw(count){
     if(!canDraw()){alert("対戦記録の保存・読込中です。操作完了後に選択してください。");return;}
     state=read();
-    if(state.enabled&&!active()){
-      if(!begin(count))return;
-    }
+    // Random selection must never create a run or start its timer.
     const run=active();
     if(run&&run.format.count!==count){notice="進行中のルールに対応するランダムボタンを使用してください。";render();return;}
     const choices=randomTarots(run?poolFor(run.format).filter(t=>run.targets.includes(t.name)):ordinaryPool(),count,run?.completed||[]);
     if(!choices.length){notice="使用可能なメガミが不足しています。";render();return;}
-    notice="";onPick(choices,run?.format||null);render();
+    notice=state.enabled&&!run?"開始前のランダム選択です。計測は開始ボタンから始まります。":"";onPick(choices,run?.format||null);render();
   }
   r2.addEventListener("click",()=>draw(2));r3.addEventListener("click",()=>draw(3));
   function capture({candidates,adopted,kind,season,pool,timeMs}){
