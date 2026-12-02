@@ -58,20 +58,17 @@ async function storeOp(uid,action,value){
     tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });}finally{db.close();}
 }
-export function createSteamReplayMonitor({button,getUid,save,afterSave,downloadBridge,report=console.warn}){
+export function createSteamReplayMonitor({button,getUid,save,afterSave,downloadBridge,report=console.warn,getTriathlonEnabled=()=>false,store=storeOp}){
   const endpoint="http://127.0.0.1:17391";
   let uid=null,config=null,timer=null,generation=0,busy=false,connected=false,deadline=0,downloaded=false;
   const supported=!!window.fetch && !!window.indexedDB && !!navigator.locks && typeof File==="function";
   const lock=(id,callback)=>navigator.locks.request("furuyoni-steam:"+id,callback);
-  const stop=()=>{generation++;clearTimeout(timer);timer=null;busy=false;connected=false;downloaded=false;};
-  const paint=()=>{
-    button.hidden=!supported;
-    button.disabled=!uid;
-    button.textContent="Steam連携";
-  };
-  const active=(id,gen)=>uid===id && getUid()===id && generation===gen && config?.enabled===true;
+  const stop=()=>{generation++;clearTimeout(timer);timer=null;busy=false;connected=false;downloaded=false;deadline=0;};
+  const paint=()=>{button.hidden=!supported;button.disabled=!uid;button.textContent="Steam連携";};
+  const current=(id,gen)=>uid===id && getUid()===id && generation===gen;
+  const active=(id,gen)=>current(id,gen)&&config?.enabled===true&&(config.mode!=="triathlon"||getTriathlonEnabled());
   const schedule=(gen,delay=2000)=>{
-    if(gen!==generation||!uid||!config?.enabled)return;
+    if(!active(uid,gen))return;
     clearTimeout(timer);
     timer=setTimeout(()=>{timer=null;scan(gen);},delay);
   };
@@ -80,105 +77,137 @@ export function createSteamReplayMonitor({button,getUid,save,afterSave,downloadB
     if(!response.ok)throw new Error("Local Steam bridge unavailable");
     return response.json();
   }
-  async function acknowledge(id){
-    await request("/ack?id="+encodeURIComponent(id));
-  }
+  async function acknowledge(id){await request("/ack?id="+encodeURIComponent(id));}
+  const sameSession=(a,b)=>a?.enabled===true&&a.mode===b?.mode&&a.startedAt===b?.startedAt;
   async function scan(gen){
     const id=uid;
     if(!active(id,gen)||busy)return;
     busy=true;
     try{
       const status=await request("/status");
+      if(!active(id,gen))return;
       if(!status?.ready)throw new Error("Steam bridge is not ready");
       connected=true;
       const response=await request("/next");
+      if(!active(id,gen))return;
       if(response?.item){
         const item=response.item;
-        const state=await storeOp(id,"get")||config;
+        const state=await store(id,"get");
         if(!active(id,gen))return;
-        if(state.done?.[item.id]){
-          await acknowledge(item.id);
+        if(!sameSession(state,config)){stop();config=state;paint();return;}
+        // The bridge can retain a queue while posting is switched off.
+        // Acknowledge old entries without publishing or deleting local files.
+        const modified=Number(item.lastModifiedMs);
+        if(state.done?.[item.id]||(config.mode==="triathlon"&&(!modified||modified<=config.startedAt))){
+          if(active(id,gen))await acknowledge(item.id);
         }else{
           const binary=atob(item.data);
           const bytes=new Uint8Array(binary.length);
           for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-          const file=new File([bytes],item.name,{type:"application/octet-stream",lastModified:Number(item.lastModifiedMs)||Date.now()});
+          const file=new File([bytes],item.name,{type:"application/octet-stream",lastModified:modified||Date.now()});
           await save(file,id,()=>active(id,gen));
           if(!active(id,gen))return;
-          state.done={...(state.done||{}),[item.id]:true};
-          const doneKeys=Object.keys(state.done);
-          if(doneKeys.length>2000){
-            for(const key of doneKeys.slice(0,doneKeys.length-2000))delete state.done[key];
-          }
-          await storeOp(id,"put",state);
-          config=state;
+          const saved=await lock(id,async()=>{
+            if(!active(id,gen))return false;
+            const latest=await store(id,"get");
+            if(!active(id,gen)||!sameSession(latest,config))return false;
+            const done={...(latest.done||{}),[item.id]:true};
+            const keys=Object.keys(done);
+            for(const key of keys.slice(0,Math.max(0,keys.length-2000)))delete done[key];
+            const next={...latest,done};
+            await store(id,"put",next);
+            if(active(id,gen))config=next;
+            return active(id,gen);
+          });
+          if(!saved||!active(id,gen))return;
           await acknowledge(item.id);
-          await afterSave();
+          if(active(id,gen))await afterSave();
         }
       }
       if(active(id,gen))schedule(gen,1000);
     }catch(error){
-      connected=false;
-      report("Steam replay bridge:",error);
+      if(!current(id,gen))return;
+      connected=false;report("Steam replay bridge:",error);
       if(active(id,gen)){
-        if(deadline&&Date.now()>deadline){
-          config={...config,enabled:false};
-          await storeOp(id,"put",config).catch(report);
-          stop();
-          paint();
+        if(config.mode!=="triathlon"&&deadline&&Date.now()>deadline){
+          await configure(false,"manual",false);
         }else schedule(gen,5000);
       }
-    }finally{
-      busy=false;
-    }
+    }finally{if(current(id,gen))busy=false;}
   }
-  async function accountChanged(nextUid){
-    stop();
-    uid=nextUid||null;
-    config=null;
-    paint();
-    if(!uid||!supported)return;
-    const id=uid,gen=generation;
-    try{
-      const state=await storeOp(id,"get");
-      if(uid!==id||getUid()!==id||generation!==gen)return;
-      config=state?.enabled?state:{enabled:false,done:state?.done||{}};
-      if(config.enabled){
-        deadline=0;
-        schedule(gen,1000);
-      }
-    }catch(error){report("Steam bridge account state:",error);}
-  }
-  button.addEventListener("click",async()=>{
-    const id=uid;
-    if(!id||!supported||getUid()!==id||busy)return;
-    if(config?.enabled&&connected){
-      stop();
-      config={...config,enabled:false};
-      await lock(id,()=>storeOp(id,"put",config));
-      paint();
-      return;
-    }
-    const gen=generation;
+  async function connectAndSchedule(id,gen,download){
+    if(!active(id,gen))return;
     try{
       const status=await request("/status");
       if(!status?.ready)throw new Error("Steam bridge is not ready");
+      if(!active(id,gen))return;
       connected=true;
     }catch{
+      if(!active(id,gen))return;
       connected=false;
-      if(!downloaded){
-        downloadBridge?.();
-        downloaded=true;
-      }
+      if(download&&!downloaded){downloaded=true;downloadBridge?.();}
     }
-    if(uid!==id||generation!==gen||getUid()!==id)return;
-    config={...(config||{}),enabled:true,done:config?.done||{},startedAt:config?.startedAt||Date.now()};
-    deadline=Date.now()+15*60*1000;
-    await lock(id,()=>storeOp(id,"put",config));
-    if(uid!==id||generation!==gen)return;
-    schedule(gen,0);
+    if(active(id,gen))schedule(gen,0);
+  }
+  async function configure(enabled,mode,download=false){
+    const id=uid;
+    if(!id||!supported||getUid()!==id)return;
+    if(enabled&&config?.enabled&&config.mode===mode){
+      if(!busy&&!connected)await connectAndSchedule(id,generation,download);
+      return;
+    }
+    // Invalidate in-flight work immediately, before any asynchronous storage call.
+    stop();
+    const gen=generation,startedAt=Date.now();
+    config={...(config||{}),enabled,mode,startedAt};
     paint();
+    try{
+      const next=await lock(id,async()=>{
+        const old=await store(id,"get");
+        if(!current(id,gen))return null;
+        const value={...(old||{}),enabled,mode,startedAt,done:old?.done||{}};
+        await store(id,"put",value);return value;
+      });
+      if(!next||!current(id,gen))return;
+      config=next;
+      if(enabled){
+        if(mode==="manual")deadline=Date.now()+15*60*1000;
+        await connectAndSchedule(id,gen,download);
+      }
+    }catch(error){if(current(id,gen)){config={...config,enabled:false};report("Steam bridge account state:",error);}}
+  }
+  async function accountChanged(nextUid){
+    stop();uid=nextUid||null;config=null;paint();
+    if(!uid||!supported)return;
+    const id=uid,gen=generation;
+    try{
+      const next=await lock(id,async()=>{
+        const old=await store(id,"get");
+        if(!current(id,gen))return null;
+        const tri=getTriathlonEnabled();
+        if(tri&&!(old?.enabled&&old.mode==="triathlon")){
+          const value={...(old||{}),enabled:true,mode:"triathlon",startedAt:Date.now(),done:old?.done||{}};
+          await store(id,"put",value);return value;
+        }
+        if(!tri&&old?.mode==="triathlon"&&old.enabled){
+          const value={...old,enabled:false};
+          await store(id,"put",value);return value;
+        }
+        return old||{enabled:false,done:{}};
+      });
+      if(!next||!current(id,gen))return;
+      config=next;if(config.enabled)schedule(gen,0);
+    }catch(error){report("Steam bridge account state:",error);}
+  }
+  function setTriathlonEnabled(enabled){return configure(!!enabled,"triathlon",!!enabled);}
+  button.addEventListener("click",async()=>{
+    if(!uid||!supported||getUid()!==uid||busy)return;
+    if(getTriathlonEnabled()){
+      // While checked, the checkbox owns the setting. Steam button can reconnect.
+      await configure(true,"triathlon",true);return;
+    }
+    await configure(!(config?.enabled&&connected),"manual",true);
   });
   paint();
-  return {accountChanged};
+  return {accountChanged,setTriathlonEnabled};
 }
