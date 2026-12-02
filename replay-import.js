@@ -78,7 +78,7 @@ function buildCardAssetIndex(tarotData){
     for(const path of tarot?.cards||[]){
       if(typeof path!=="string" || !path) continue;
       paths.add(path);
-      const base=path.replace(/_s\d+(?:_\d+)?(?=\.png$)/i,"");
+      const base=path.replace(/_(?:s\d+(?:_\d+)?|rework)(?=\.png$)/i,"");
       if(!versionedFallbacks.has(base) || path===base){
         versionedFallbacks.set(base,path);
       }
@@ -89,7 +89,7 @@ function buildCardAssetIndex(tarotData){
 function resolveCardAssetPath(path,assetIndex){
   if(!assetIndex) return path;
   if(assetIndex.paths.has(path)) return path;
-  const base=path.replace(/_s\d+(?:_\d+)?(?=\.png$)/i,"");
+  const base=path.replace(/_(?:s\d+(?:_\d+)?|rework)(?=\.png$)/i,"");
   if(assetIndex.paths.has(base)) return base;
   return assetIndex.versionedFallbacks.get(base) || path;
 }
@@ -100,10 +100,11 @@ const SHARED_CARD_ASSET_PATHS = Object.freeze({
   "re_02/04__saine/tokoyo_a1_n_1/4":"na_02_saine_a1_n_1",
   "re_02_saine_a1_n_1":"na_02_saine_a1_n_1"
 });
-export function cardCodeToPath(code,assetIndex){
+export function cardCodeToPath(code,assetIndex,legacy=false){
   if(!code) return "";
   const s=String(code).trim().toLowerCase().replaceAll("-","_");
   if(/^(?:re|na)_02(?:[/_]+04)?[/_]+saine[/_]+tokoyo_a1_n_1(?:[/_]4)?$/i.test(s)) return resolveCardAssetPath("images/na_02_saine_a1_n_1.png",assetIndex);
+  if(legacy&&s.startsWith("na_"))return resolveCardAssetPath(`images/${s}.png`,assetIndex);
   if(SHARED_CARD_ASSET_PATHS[s]){
     return resolveCardAssetPath(`images/${SHARED_CARD_ASSET_PATHS[s]}.png`,assetIndex);
   }
@@ -122,7 +123,7 @@ function firstGameState(data){
   return null;
 }
 
-function playerDeckPaths(data, playerId, assetIndex){
+function playerDeckPaths(data, playerId, assetIndex, legacy=false){
   const init=data?.InitData||{};
   const all=init.AllCardsData||{};
   const normalZones=new Set(), specialZones=new Set();
@@ -137,7 +138,7 @@ function playerDeckPaths(data, playerId, assetIndex){
   for(const card of gs.CardsStatus||[]){
     if(Number(card.OwnerId)!==Number(playerId)) continue;
     const code=all[String(card.ID)] ?? all[card.ID] ?? all[String(card.CardTextId)] ?? all[card.CardTextId];
-    const path=cardCodeToPath(code,assetIndex);
+    const path=cardCodeToPath(code,assetIndex,legacy);
     if(!path) continue;
     const zone=Number(card.Zone);
     if(normalZones.has(zone) && Number(card.Type)===1) normals.push(path);
@@ -214,12 +215,12 @@ function tarotNamesForIds(ids,deckPaths,tarotData){
     .filter(Boolean);
 }
 
-export function extractReplayFormData(data, tarotData){
+export function extractReplayFormData(data, tarotData, {legacy=false}={}){
   const localId=Number(data?.LocalPlayerId)||1;
   const oppId=localId===1?2:1;
   const assetIndex=buildCardAssetIndex(tarotData);
-  const myDeckPaths=playerDeckPaths(data,localId,assetIndex);
-  const oppDeckPaths=playerDeckPaths(data,oppId,assetIndex);
+  const myDeckPaths=playerDeckPaths(data,localId,assetIndex,legacy);
+  const oppDeckPaths=playerDeckPaths(data,oppId,assetIndex,legacy);
   const mySelection=orderedCharSelection(data,localId,true);
   const oppSelection=orderedCharSelection(data,oppId,false);
 
