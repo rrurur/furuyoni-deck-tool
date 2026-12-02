@@ -76,7 +76,7 @@ export function legacyTarots(tarots,paths) {
   });
 }
 
-export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,canChange,canDraw=canChange,labelOf,getPool=()=>"complete",onProgress=()=>{}}){
+export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,canChange,canDraw=canChange,labelOf,getPool=()=>"complete",onProgress=()=>{},onEnabledChange=()=>{}}){
   const $=id=>document.getElementById(id);
   const toggle=$("triathlonToggle"),panel=$("triathlonPanel"),rule=$("triathlonRule"),season=$("triathlonSeason"),start=$("triathlonStart"),end=$("triathlonEnd"),reset=$("triathlonReset"),r2=$("randomTwo"),r3=$("randomThree"),status=$("triathlonStatus"),remaining=$("triathlonRemaining"),completed=$("triathlonCompleted"),clock=$("triathlonClock"),history=$("triathlonHistory");
   let account="",state={enabled:false,run:null,history:[]},notice="";
@@ -120,7 +120,7 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     if(!canChange()){toggle.checked=state.enabled;return;}
     const wasActive=!!active();
     const next={...read(),enabled:toggle.checked};
-    if(write(next)){notice="";if(active())onFormat(active().format);else if(wasActive)onExit();}render();
+    if(write(next)){notice="";onEnabledChange(state.enabled);if(active())onFormat(active().format);else if(wasActive)onExit();}render();
   });
   function begin(count=Number(rule.value)){
     if(!canChange())return false;
@@ -176,10 +176,11 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     render();
   }
   window.addEventListener("storage",e=>{if(e.key===key()){
-    const before=active()?.id;state=read();const after=active()?.id;
+    const before=active()?.id,wasEnabled=state.enabled;state=read();const after=active()?.id;
+    if(wasEnabled!==state.enabled)onEnabledChange(state.enabled);
     if(after&&after!==before)onFormat(active().format);else if(before&&!after)onExit();render();
   }});
   setInterval(tick,1000);
   render();
-  return {changeAccount,activeFormat:()=>active()?.format||null,completedNames:()=>state.enabled?state.run?.completed||[]:[],render,capture,record};
+  return {changeAccount,isEnabled:()=>!!state.enabled,activeFormat:()=>active()?.format||null,completedNames:()=>state.enabled?state.run?.completed||[]:[],render,capture,record};
 }
