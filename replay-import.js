@@ -261,10 +261,10 @@ export function extractReplayFormData(data, tarotData, {legacy=false}={}){
 
 // Replay-only MessagePack subset. Keep the native .reply shape so the existing
 // timeline viewer can decode it without a second replay format.
-const COMPACT_CARD_FIELDS=["ID","OwnerId","Zone","CardTextId","Type","MainType","SubType","Status","Charge"];
+const COMPACT_CARD_FIELDS=["ID","OwnerId","Zone","CardTextId","CardCode","Slug","Type","MainType","SubType","Status","Charge"];
 const COMPACT_TOKEN_ZONE_IDS=new Set([1001,1002,1005,1006,1007,1008,1009,1010]);
 const COMPACT_ACTION_PAYLOAD_FIELDS={
-  1:["CardIds"],2:["OriginZoneId","TargetZoneId","TokenType","MoveCount"],
+  1:["CardIds","OriginZoneId","TargetZoneId"],2:["OriginZoneId","TargetZoneId","TokenType","MoveCount"],
   5:["Type"],11:["PhaseType","Turn"],12:["AttributeType","Value"],
   200:["AttackId","OwnerId","SourceCardId"],202:["AttackId"],205:["CardId","UserId"],
   300:["SourceCardId","OwnerId","AuraDamage","LifeDamage","Distance"],301:["DamageChoose"],303:["Choose"]

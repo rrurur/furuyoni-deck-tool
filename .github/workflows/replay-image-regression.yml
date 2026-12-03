@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "replay-import.js"
+      - "tools/replay-outside-compact-regression.mjs"
       - "asset-image-resolver.js"
       - "script.js"
       - "tools/replay-memo-resave-regression.mjs"
@@ -48,6 +49,9 @@ jobs:
 
       - name: Random remaining regression
         run: node --experimental-default-type=module tools/random-remaining-regression.mjs
+
+      - name: Outside card compact regression
+        run: node --experimental-default-type=module tools/replay-outside-compact-regression.mjs
 
       - name: Package requested triathlon update
         if: github.event.head_commit.message == 'Record triathlon UI rules and package update'
@@ -152,3 +156,16 @@ jobs:
             AGENTS.md
             tools/random-remaining-regression.mjs
           retention-days: 1
+
+      - name: Package outside replay import update
+        if: github.event.head_commit.message == 'Preserve outside card identity in compact replay uploads'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Furuyoni_DeckTool_OutsideReplay_20261204
+          path: |
+            replay-import.js
+            script.js
+            index.html
+            AGENTS.md
+            tools/replay-outside-compact-regression.mjs
+          retention-days: 3

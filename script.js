@@ -41,7 +41,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
 import { firebaseConfig, appCheckConfig } from "./firebaseConfig.js";
-import { decodeReply, extractReplayFormData, encodeCompactReplyData, canonicalReplayImagePath } from "./replay-import.js?v=20261202-card-alias-02";
+import { decodeReply, extractReplayFormData, encodeCompactReplyData, canonicalReplayImagePath } from "./replay-import.js?v=20261204-outside-01";
 import {
   encodeReplayForStorage,
   decodeStoredReplayBytes,
