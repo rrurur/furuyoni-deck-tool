@@ -1,4 +1,4 @@
-import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261202-10";
+import { createTriathlon, triathlonPool, legacyTarots, tarotGroup } from "./triathlon.js?v=20261203-11";
 import { normalizeLastSelection, preferredLastSelection, firstHistoryMatch } from "./selection-prefs.js?v=20261202-02";
 import { historyChartPoints, historyChartTicks } from "./history-chart-range.js?v=20261202-history-range-01";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
@@ -349,6 +349,13 @@ function replayImportSeason(data,preferredSeason){
 }
 function setupTriathlon(){
   triathlon=createTriathlon({poolFor:triathlonPoolFor,ordinaryPool:filteredTarots,getPool:()=>matchType,
+    getSelected:()=>mySelected,
+    onFill:chosen=>{
+      if(hoverSnapshot)endHover();
+      clearReplaySelection();
+      mySelected=chosen;
+      persistMatchAndMyPicks();renderAll();
+    },
     canChange:()=>authReady&&!elSaveBtn?.disabled&&!editingPlayId,
     canDraw:()=>tarotData.length>0&&(!authReady||!elSaveBtn?.disabled)&&!editingPlayId,
     onProgress:names=>{const done=new Set(names);for(const img of elMyTarotList?.querySelectorAll("img[data-tarot-name]")||[])img.classList.toggle("triathlon-cleared",done.has(img.dataset.tarotName));},

@@ -36,6 +36,15 @@ export function randomTarots(pool,count,completed=[],rng=Math.random) {
   return selected.length===count?shuffle(selected):[];
 }
 
+export function fillRandomTarots(pool,selected,completed=[],rng=Math.random){
+  const fixed=selected.slice();
+  const remaining=3-fixed.length;
+  if(remaining<=0)return fixed;
+  const groups=new Set(fixed.map(tarotGroup));
+  const additions=randomTarots(pool.filter(t=>!groups.has(tarotGroup(t))),remaining,completed,rng);
+  return additions.length===remaining?[...fixed,...additions]:fixed;
+}
+
 export function makeRun(format,pool,now=Date.now(),id=String(now)) {
   return {id,format:{...format},targets:[...new Set(pool.map(t=>t.name))],completed:[],records:[],startedAt:now,endedAt:null,status:"active"};
 }
@@ -86,7 +95,7 @@ export function legacyTarots(tarots,paths) {
   });
 }
 
-export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,canChange,canDraw=canChange,labelOf,getPool=()=>"complete",onProgress=()=>{},onEnabledChange=()=>{}}){
+export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,canChange,canDraw=canChange,labelOf,getPool=()=>"complete",getSelected=()=>[],onFill=()=>{},onProgress=()=>{},onEnabledChange=()=>{}}){
   const $=id=>document.getElementById(id);
   const toggle=$("triathlonToggle"),panel=$("triathlonPanel"),rule=$("triathlonRule"),season=$("triathlonSeason"),start=$("triathlonStart"),end=$("triathlonEnd"),reset=$("triathlonReset"),r2=$("randomTwo"),r3=$("randomThree"),status=$("triathlonStatus"),remaining=$("triathlonRemaining"),completed=$("triathlonCompleted"),clock=$("triathlonClock"),history=$("triathlonHistory");
   let account="",state={enabled:false,run:null,history:[]};
@@ -166,6 +175,13 @@ export function createTriathlon({poolFor,ordinaryPool,onPick,onFormat,onExit,can
     onPick(choices,run?.format||null);render();
   }
   r2.addEventListener("click",()=>draw(2));r3.addEventListener("click",()=>draw(3));
+  $("randomRemaining")?.addEventListener("click",()=>{
+    if(!canDraw())return;
+    state=read();
+    const fixed=getSelected();
+    const choices=fillRandomTarots(ordinaryPool(),fixed,active()?.completed||[]);
+    if(choices.length>fixed.length){onFill(choices);render();}
+  });
   function capture({candidates,adopted,kind,season,pool,timeMs}){
     state=read();
     if(!state.enabled)return null;

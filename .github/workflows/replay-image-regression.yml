@@ -8,6 +8,7 @@ on:
       - "script.js"
       - "tools/replay-memo-resave-regression.mjs"
       - "triathlon.js"
+      - "tools/random-remaining-regression.mjs"
       - "selection-prefs.js"
       - "tools/last-selection-regression.mjs"
       - "tools/triathlon-record-regression.mjs"
@@ -44,6 +45,9 @@ jobs:
 
       - name: Replay memo resave regression
         run: node --experimental-default-type=module tools/replay-memo-resave-regression.mjs
+
+      - name: Random remaining regression
+        run: node --experimental-default-type=module tools/random-remaining-regression.mjs
 
       - name: Package requested triathlon update
         if: github.event.head_commit.message == 'Record triathlon UI rules and package update'
@@ -134,4 +138,17 @@ jobs:
             index.html
             AGENTS.md
             tools/replay-memo-resave-regression.mjs
+          retention-days: 1
+
+      - name: Package random remaining update
+        if: github.event.head_commit.message == 'Fill only the remaining random goddess slots'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Furuyoni_DeckTool_RandomRemaining_20261203
+          path: |
+            script.js
+            triathlon.js
+            index.html
+            AGENTS.md
+            tools/random-remaining-regression.mjs
           retention-days: 1
