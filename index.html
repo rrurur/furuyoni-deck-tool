@@ -685,7 +685,7 @@
   const config = await fetch("./season_config.json", { cache: "no-store" })
     .then(response => response.ok ? response.json() : ({}))
     .catch(() => ({}));
-  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-self-report-11-card-alias-02-ui-clean-01-history-picks-02");
+  const version = encodeURIComponent((config.assetVersion || "fallback") + "-20261202-history3d-01-env-label-01-triathlon-self-report-11-card-alias-02-ui-clean-01-history-picks-02-replay-resave-01");
   await import(`./script.js?v=${version}`);
 </script>
 </body>

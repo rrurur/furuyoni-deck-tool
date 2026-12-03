@@ -406,6 +406,7 @@ let handlePrompted = false;
 let pendingReplaySelectionMeta = null;
 let pendingReplayTimeMs = null;
 let pendingReplayPrepared = null;
+let savedReplayForm = null;
 const replaySelectionCache = new Map();
 
 /* ---------------- DOM ---------------- */
@@ -657,6 +658,7 @@ function storedTarotIndexes(play, namesKey, indexesKey){
     .filter(index => typeof index === "number");
 }
 function clearReplaySelection(){
+  savedReplayForm=null;
   if (elReplayFile) elReplayFile.value = "";
   if (elReplayPreviewBtn) elReplayPreviewBtn.hidden = true;
   pendingReplaySelectionMeta = null;
@@ -1906,6 +1908,7 @@ function deckRearrange(){
   renderCards();
 }
 function deckReset(){
+  savedReplayForm=null;
   deckSlots.fill(null);
   renderDeck();
   renderCards();
@@ -2119,8 +2122,8 @@ function endHover(){
   renderCards();
 }
 function beginEdit(play){
-  if(triathlon?.activeFormat())return;
-  if (!authReady || !canModifyPlay(play,auth.currentUser)) return;
+  if (!authReady || elSaveBtn?.disabled || !canModifyPlay(play,auth.currentUser)) return;
+  clearReplaySelection();
   hoverSnapshot = null;
   editingPlayId = play.id;
   editingPlaySeason = normalizeSeason(play.season);
@@ -2161,8 +2164,17 @@ function beginEdit(play){
 
 
 /* ---------------- 保存（匿名はローカル、ログイン時はFirestore） ---------------- */
+// Identify the saved replay form without including its editable memo or title.
+function replayFormSignature(payload){
+  return JSON.stringify([payload.matchType,payload.resultType,payload.season,
+    payload.myTarotNames,payload.oppTarotNames,payload.cardPaths,payload.oppCardPaths]);
+}
+function memoUpdateTarget(binding,payload,uid){
+  return binding?.uid===uid&&binding.signature===replayFormSignature(payload)?binding.id:null;
+}
 async function saveDeck(){
   if (!authReady || elSaveBtn?.disabled) return;
+  if(hoverSnapshot&&!editingPlayId)endHover();
   if (editingPlayId && !canModifyPlay(userPlays.find(p=>p.id===editingPlayId),auth.currentUser)) return;
   if (elSaveBtn) elSaveBtn.disabled = true;
   setSaveStatus("保存中…");
@@ -2299,8 +2311,17 @@ async function saveDeck(){
   };
 
   try {
-    if (editingPlayId) {
+    const memoTarget=!editingPlayId&&!replayFile?memoUpdateTarget(savedReplayForm,basePayload,u.uid):null;
+    if(memoTarget){
+      // A second Save on the same replay form updates the original document only.
+      // No replay metadata, chunks, original timestamp or triathlon record is touched.
+      if(!canModifyPlay(userPlays.find(p=>p.id===memoTarget),u))throw new Error("対戦記録が見つかりません。");
+      await updateDoc(doc(db,"decks",memoTarget),{
+        memo,deckName,updatedAt:serverTimestamp(),updatedAtMs:Date.now()
+      });
+    } else if (editingPlayId) {
       const targetId = editingPlayId;
+      const previous=userPlays.find(p=>p.id===targetId);
       if (replayFile) {
         const replayWrite = await saveReplayForDeck(targetId, replayFile);
         try{
@@ -2323,6 +2344,11 @@ async function saveDeck(){
         await updateDoc(doc(db, "decks", targetId), cloudPayload);
       }
       clearEditingState();
+      // Keep the edited form bound after saving if it contains a replay.
+      if(replayFile||previous?.replayPath||Number(previous?.replayChunkCount)>0){
+        formSeason=deckDisplaySeason=season;
+        savedReplayForm={uid:u.uid,id:targetId,signature:replayFormSignature(basePayload)};
+      }
       renderDeck();
       renderCards();
     } else {
@@ -2364,6 +2390,7 @@ async function saveDeck(){
       }
       triathlon?.record(triAttempt,savedRef.id);
       clearReplaySelection();
+      if(replayFile)savedReplayForm={uid:u.uid,id:savedRef.id,signature:replayFormSignature(basePayload)};
     }
   } catch (e) {
     console.error(e);
@@ -2647,6 +2674,7 @@ async function deletePlay(playId){
   if(auth.currentUser?.uid!==u.uid)return;
   clearFirestoreReadCache();
   if (editingPlayId === playId) editingPlayId = null;
+  if(savedReplayForm?.id===playId)savedReplayForm=null;
   userPlays = userPlays.filter(p => p.id !== playId);
   renderRightStatsAndHistory();
 }
@@ -3044,7 +3072,7 @@ function renderHistoryList(){
       });
       right.insertBefore(replay, right.querySelector(".editbtn"));
     };
-    if (p.replayPath || (p.replayStorage === "firestore" && Number(p.replayChunkCount) > 0)) {
+    if (p.replayPath || ((p.replayStorage === "firestore" || replayChunkPrefix(p.replayStorage)) && Number(p.replayChunkCount) > 0)) {
       addReplayButton();
     } else {
       hasReplayForPlay(p).then(hasReplay => {
@@ -3184,6 +3212,7 @@ async function main(){
   if (elLoginBtn) elLoginBtn.addEventListener("click", doLogin);
   if (elSaveBtn) elSaveBtn.addEventListener("click", saveDeck);
   if (elReplayFile) elReplayFile.addEventListener("change", () => {
+    savedReplayForm=null;
     if (elReplayPreviewBtn) elReplayPreviewBtn.hidden = !(elReplayFile.files?.[0]);
     applySelectedReplay().catch(error => console.error("replay import failed:", error));
   });
