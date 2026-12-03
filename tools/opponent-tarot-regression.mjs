@@ -15,7 +15,7 @@ const data={LocalPlayerId:1,CharaIds:[1,2],OpponentCharaIds:[22,6],InitData:{All
 for(const source of [data,decodeReply(encodeCompactReplyData(data))]){
  const imported=extractReplayFormData(source,catalog);
  assert.deepEqual(imported.oppSelectedTarotNames,correct);
- assert.equal(imported.oppTarotNames[1],"innealra_nornir_3");
+ assert.deepEqual(imported.oppTarotNames,correct);
 }
 for(const [id,name] of [[26,"innealra_nornir_1"],[126,"innealra_nornir_2"],[226,"innealra_nornir_3"]]){
  const source={...data,OpponentCharaIds:[22,id],InitData:{...data.InitData,PlayersData:[{ID:2,CharaIds:[22,id]}]},Records:[]};

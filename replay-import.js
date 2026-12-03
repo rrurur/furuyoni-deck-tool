@@ -181,7 +181,7 @@ function orderedCharSelection(data, playerId, local){
   if(!selected.length) return {candidates,selected:[],banned:[]};
   const selectedSet=new Set(selected);
   const kept=[...new Set(selected)].slice(0,2);
-  const banned=candidates.filter(id=>!selectedSet.has(id)).slice(0,Math.max(0,3-kept.length));
+  const banned=candidates.filter(id=>!selectedSet.has(id)).slice(0,Math.max(0,candidates.length-kept.length));
   return {candidates:[...kept,...banned],selected:kept,banned};
 }
 
@@ -263,7 +263,7 @@ export function reconcileDeckTarots(candidates,selected,paths,tarotData){
   // Do not infer a third candidate from its absence in the deck.
   const order=[...adopted,...original,...best].filter(n=>best.includes(n));
   const chosen=[...new Set(order)];
-  const knownBanned=adopted.length===2?original.filter(n=>!adopted.includes(n)):[];
+  const knownBanned=adopted.length===2?original.filter(n=>!adopted.includes(n)):original.length===3&&best.every(n=>original.includes(n))?original.filter(n=>!best.includes(n)):[];
   const banned=knownBanned.filter(n=>!chosen.includes(n)&&!chosen.some(c=>family(c)===family(n))).slice(0,1);
   return {candidates:[...chosen,...banned],selected:chosen};
 }

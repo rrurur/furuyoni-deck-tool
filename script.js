@@ -639,7 +639,7 @@ function storedSelectionForDisplay(play,namesKey,indexesKey){
   const own=namesKey==="myTarotNames";
   const selected=(Array.isArray(play?.[own?"mySelectedTarotNames":"oppSelectedTarotNames"])?play[own?"mySelectedTarotNames":"oppSelectedTarotNames"]:[]).filter(name=>typeof name==="string"&&name).slice(0,MAX_PICK);
   const paths=play?.[own?"cardPaths":"oppCardPaths"];
-  if(!Array.isArray(paths)||!paths.some(Boolean))return {candidates,selected};
+  if(!(play?.replayPath||Number(play?.replayChunkCount)>0)||!Array.isArray(paths)||!paths.some(Boolean))return {candidates,selected};
   const season=normalizeSeason(play.season);
   return reconcileDeckTarots(candidates,selected,paths,triathlonCatalog({season}));
 }
