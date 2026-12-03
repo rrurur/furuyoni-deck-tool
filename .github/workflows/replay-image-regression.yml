@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "replay-import.js"
+      - "tools/opponent-tarot-regression.mjs"
       - "tools/replay-outside-compact-regression.mjs"
       - "asset-image-resolver.js"
       - "script.js"
@@ -52,6 +53,9 @@ jobs:
 
       - name: Outside card compact regression
         run: node --experimental-default-type=module tools/replay-outside-compact-regression.mjs
+
+      - name: Opponent tarot regression
+        run: node --experimental-default-type=module tools/opponent-tarot-regression.mjs
 
       - name: Package requested triathlon update
         if: github.event.head_commit.message == 'Record triathlon UI rules and package update'
@@ -168,4 +172,17 @@ jobs:
             index.html
             AGENTS.md
             tools/replay-outside-compact-regression.mjs
+          retention-days: 3
+
+      - name: Package opponent tarot fix
+        if: github.event.head_commit.message == 'Resolve opponent tarot variants and reconcile deck evidence'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Furuyoni_DeckTool_OpponentTarot_20261204
+          path: |
+            replay-import.js
+            script.js
+            index.html
+            AGENTS.md
+            tools/opponent-tarot-regression.mjs
           retention-days: 3

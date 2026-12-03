@@ -41,7 +41,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
 import { firebaseConfig, appCheckConfig } from "./firebaseConfig.js";
-import { decodeReply, extractReplayFormData, encodeCompactReplyData, canonicalReplayImagePath } from "./replay-import.js?v=20261204-outside-01";
+import { decodeReply, extractReplayFormData, encodeCompactReplyData, canonicalReplayImagePath, reconcileDeckTarots } from "./replay-import.js?v=20261204-opponent-01";
 import {
   encodeReplayForStorage,
   decodeStoredReplayBytes,
@@ -631,14 +631,20 @@ function storedCardPaths(play){
     return resolveStoredCardPath(lookup[id] || "", id, season);
   });
 }
-function storedTarotNames(play, namesKey, indexesKey){
-  const names = play?.[namesKey];
-  if (Array.isArray(names)) {
-    return names.filter(name => typeof name === "string" && name).slice(0, MAX_PICK);
-  }
-  const indexes = Array.isArray(play?.[indexesKey]) ? play[indexesKey] : [];
-  const lookup = LEGACY_TAROT_NAMES.length ? LEGACY_TAROT_NAMES : tarotData.map(t => t.name);
-  return indexes.map(index => lookup[index]).filter(Boolean).slice(0, MAX_PICK);
+function storedSelectionForDisplay(play,namesKey,indexesKey){
+  const names=play?.[namesKey];
+  const indexes=Array.isArray(play?.[indexesKey])?play[indexesKey]:[];
+  const lookup=LEGACY_TAROT_NAMES.length?LEGACY_TAROT_NAMES:tarotData.map(t=>t.name);
+  const candidates=(Array.isArray(names)?names:indexes.map(index=>lookup[index])).filter(name=>typeof name==="string"&&name).slice(0,MAX_PICK);
+  const own=namesKey==="myTarotNames";
+  const selected=(Array.isArray(play?.[own?"mySelectedTarotNames":"oppSelectedTarotNames"])?play[own?"mySelectedTarotNames":"oppSelectedTarotNames"]:[]).filter(name=>typeof name==="string"&&name).slice(0,MAX_PICK);
+  const paths=play?.[own?"cardPaths":"oppCardPaths"];
+  if(!Array.isArray(paths)||!paths.some(Boolean))return {candidates,selected};
+  const season=normalizeSeason(play.season);
+  return reconcileDeckTarots(candidates,selected,paths,triathlonCatalog({season}));
+}
+function storedTarotNames(play,namesKey,indexesKey){
+  return storedSelectionForDisplay(play,namesKey,indexesKey).candidates;
 }
 function storedTarots(play, namesKey, indexesKey){
   return storedTarotNames(play, namesKey, indexesKey)
@@ -646,9 +652,7 @@ function storedTarots(play, namesKey, indexesKey){
     .filter(Boolean);
 }
 function selectedTarotNames(play,namesKey){
-  const key=namesKey==="myTarotNames" ? "mySelectedTarotNames" : "oppSelectedTarotNames";
-  const names=play?.[key];
-  return Array.isArray(names) ? names.filter(name=>typeof name==="string"&&name).slice(0,MAX_PICK) : [];
+  return storedSelectionForDisplay(play,namesKey,namesKey==="myTarotNames"?"myTarotIdx":"oppTarotIdx").selected;
 }
 function orderedTarotsForDisplay(play,namesKey,indexesKey){
   const candidates=storedTarots(play,namesKey,indexesKey).slice(0,MAX_PICK);
@@ -1208,7 +1212,8 @@ async function repairReplaySelection(play){
   if(replaySelectionCache.has(play.id)) return replaySelectionCache.get(play.id);
   const task=(async()=>{
     const bytes=await loadReplayBytesForPlay(play);
-    const imported=extractReplayFormData(decodeReply(bytes),tarotData);
+    const season=normalizeSeason(play.season);
+    const imported=extractReplayFormData(decodeReply(bytes),triathlonCatalog({season}),{legacy:season==="10-2"});
     const meta=replaySelectionMeta(imported);
     applyReplaySelectionMeta(play,meta);
     const u=auth.currentUser;
@@ -2154,7 +2159,7 @@ function beginEdit(play){
   pendingReplaySelectionMeta = (
     Array.isArray(play.mySelectedTarotNames) && play.mySelectedTarotNames.length
     && Array.isArray(play.oppSelectedTarotNames) && play.oppSelectedTarotNames.length
-  ) ? replaySelectionMeta(play) : null;
+  ) ? replaySelectionMeta({...play,myTarotNames:storedTarotNames(play,"myTarotNames","myTarotIdx"),oppTarotNames:storedTarotNames(play,"oppTarotNames","oppTarotIdx"),mySelectedTarotNames:selectedTarotNames(play,"myTarotNames"),oppSelectedTarotNames:selectedTarotNames(play,"oppTarotNames")}) : null;
   pendingReplayTimeMs = Number(play.replayTimeMs)>0 ? Number(play.replayTimeMs) : null;
   applyDeckFromStoredPlay(play);
   fillSlotsFromPaths(oppDeckSlots, play.oppCardPaths || [], play.oppCardIds, editingPlaySeason);

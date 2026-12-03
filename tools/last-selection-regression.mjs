@@ -33,7 +33,7 @@ assert.equal(firstHistoryMatch(displayedHistory,0),displayedHistory[3]);
 assert.equal(firstHistoryMatch(displayedHistory.slice(0,1),1),null);
 assert.equal(firstHistoryMatch([],1),null);
 // Execute the real history selection functions against realistic history rows.
-const storedFunctions=script.slice(script.indexOf("function storedTarotNames("),script.indexOf("function storedTarotIndexes("));
+const storedFunctions=script.slice(script.indexOf("function storedSelectionForDisplay("),script.indexOf("function storedTarotIndexes("));
 const restoreFunction=script.slice(script.indexOf("function restoreHistorySelection("),script.indexOf("function clampMyPickToMode("));
 const runRestore=new Function("firstHistoryMatch","rows","mode",`
   const MAX_PICK=3, LEGACY_TAROT_NAMES=["l1","l2","l3"];

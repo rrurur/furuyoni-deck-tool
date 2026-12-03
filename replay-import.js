@@ -14,7 +14,7 @@ const CHAR_ID_TO_BASE = {
   1:"yurina",2:"saine",3:"himika",4:"tokoyo",5:"oboro",6:"yukihi_a",7:"shinra",8:"hagane",
   9:"chikage",10:"kururu",11:"thallya",12:"raira",13:"utsuro",14:"honoka",15:"korunu",16:"yatsuha",
   17:"hatsumi",18:"mizuki",19:"megumi",20:"kanawe",21:"kamuwi",22:"renri",23:"akina",24:"shisui",
-  25:"misora",26:"innealra_nornir_1",104:"tokoyo_a1"
+  25:"misora",26:"innealra_nornir_1",104:"tokoyo_a1",126:"innealra_nornir_2",226:"innealra_nornir_3"
 };
 
 class MsgpackReader {
@@ -180,8 +180,8 @@ function orderedCharSelection(data, playerId, local){
   const selected=selectedCharIdsForPlayer(data,playerId);
   if(!selected.length) return {candidates,selected:[],banned:[]};
   const selectedSet=new Set(selected);
-  const kept=candidates.filter(id=>selectedSet.has(id));
-  const banned=candidates.filter(id=>!selectedSet.has(id));
+  const kept=[...new Set(selected)].slice(0,2);
+  const banned=candidates.filter(id=>!selectedSet.has(id)).slice(0,Math.max(0,3-kept.length));
   return {candidates:[...kept,...banned],selected:kept,banned};
 }
 
@@ -231,6 +231,43 @@ function tarotNamesForIds(ids,deckPaths,tarotData){
     .filter(Boolean);
 }
 
+// Correct a mismatched adopted pair only when the recorded deck provides
+// complete and unambiguous evidence. Preserve variants and BAN information
+// when the deck does not distinguish them.
+export function reconcileDeckTarots(candidates,selected,paths,tarotData){
+  const catalog=Array.isArray(tarotData)?tarotData:[];
+  const valid=new Set(catalog.map(t=>t.name));
+  const clean=names=>[...new Set((names||[]).filter(n=>valid.has(n)))].slice(0,3);
+  const original=clean(candidates),adopted=clean(selected).slice(0,2);
+  const fallback={candidates:original,selected:adopted};
+  const normalize=p=>String(p||"").replace(/^\.\//,"").replace(/_(?:s\d+(?:_\d+)?|rework)(?=\.png$)/i,"");
+  const cards=[...new Set((paths||[]).filter(Boolean).map(normalize))];
+  if(cards.length<2)return fallback;
+  const family=name=>String(name).replace(/_nornir_[123]$|_(?:aa1|a[12])$/,"");
+  const entries=catalog.map(t=>({name:t.name,family:family(t.name),cards:new Set((t.cards||[]).map(normalize))}));
+  const possible=entries.filter(t=>cards.some(p=>t.cards.has(p)));
+  const pairs=[];
+  for(let i=0;i<possible.length;i++)for(let j=i+1;j<possible.length;j++){
+    const x=possible[i],y=possible[j];
+    if(x.family===y.family)continue;
+    if(!cards.every(p=>x.cards.has(p)||y.cards.has(p)))continue;
+    if(!cards.some(p=>x.cards.has(p)&&!y.cards.has(p))||!cards.some(p=>y.cards.has(p)&&!x.cards.has(p)))continue;
+    const names=[x.name,y.name];
+    const score=names.filter(n=>adopted.includes(n)).length*4+names.filter(n=>original.includes(n)).length;
+    pairs.push({names,score});
+  }
+  if(!pairs.length)return fallback;
+  pairs.sort((x,y)=>y.score-x.score);
+  if(pairs.length>1&&pairs[0].score===pairs[1].score)return fallback;
+  const best=pairs[0].names;
+  // Do not infer a third candidate from its absence in the deck.
+  const order=[...adopted,...original,...best].filter(n=>best.includes(n));
+  const chosen=[...new Set(order)];
+  const knownBanned=adopted.length===2?original.filter(n=>!adopted.includes(n)):[];
+  const banned=knownBanned.filter(n=>!chosen.includes(n)&&!chosen.some(c=>family(c)===family(n))).slice(0,1);
+  return {candidates:[...chosen,...banned],selected:chosen};
+}
+
 export function extractReplayFormData(data, tarotData, {legacy=false}={}){
   const localId=Number(data?.LocalPlayerId)||1;
   const oppId=localId===1?2:1;
@@ -240,10 +277,10 @@ export function extractReplayFormData(data, tarotData, {legacy=false}={}){
   const mySelection=orderedCharSelection(data,localId,true);
   const oppSelection=orderedCharSelection(data,oppId,false);
 
-  const myTarotNames=tarotNamesForIds(mySelection.candidates,myDeckPaths,tarotData);
-  const oppTarotNames=tarotNamesForIds(oppSelection.candidates,oppDeckPaths,tarotData);
-  const mySelectedTarotNames=tarotNamesForIds(mySelection.selected,myDeckPaths,tarotData);
-  const oppSelectedTarotNames=tarotNamesForIds(oppSelection.selected,oppDeckPaths,tarotData);
+  const my=reconcileDeckTarots(tarotNamesForIds(mySelection.candidates,myDeckPaths,tarotData),tarotNamesForIds(mySelection.selected,myDeckPaths,tarotData),myDeckPaths,tarotData);
+  const opp=reconcileDeckTarots(tarotNamesForIds(oppSelection.candidates,oppDeckPaths,tarotData),tarotNamesForIds(oppSelection.selected,oppDeckPaths,tarotData),oppDeckPaths,tarotData);
+  const myTarotNames=my.candidates,oppTarotNames=opp.candidates;
+  const mySelectedTarotNames=my.selected,oppSelectedTarotNames=opp.selected;
 
   return {
     myTarotNames,
