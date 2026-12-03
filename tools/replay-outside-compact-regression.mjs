@@ -9,3 +9,9 @@ assert.deepEqual(out.Records[1].Action.Payload,data.Records[1].Action.Payload);
 assert.equal(out.Records[1].GameState.CardsStatus[0].Zone,21);
 }
 console.log("replay outside compact regression: PASS");
+const unknownAction={ActionType:303,PlayerId:2,Group:47,ActionReason:123456,Payload:[0,{Choose:[0],ExtraRecordedField:{nested:[1,false,"test"]}}],ExtraActionField:"test"};
+const renri={...data,InitData:{...data.InitData,PlayersData:[{ID:1,CharaIds:[22]}]},Records:[{Action:unknownAction}]};
+for(const out of [compactReplyData(renri),decodeReply(encodeCompactReplyData(renri))])assert.deepEqual(out.Records[0].Action,unknownAction);
+const ordinary={...data,Records:[{Action:unknownAction}]};
+assert.equal(compactReplyData(ordinary).Records[0].Action.Payload[1].ExtraRecordedField,undefined);
+console.log("Renri complete action preservation: PASS");

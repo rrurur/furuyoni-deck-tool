@@ -329,6 +329,9 @@ export function compactReplyData(data){
   const out=compactPickFields(data,["Result","LocalPlayerId","PlayersMeta","CharaIds","OpponentCharaIds","Time","Version","IsDraw","IsInterrupted"]);
   out.ReplayCompactVersion=2;
   const init=data.InitData||{},compactInit={};
+  // Keep the complete action payload for Renri, including choice and reveal
+  // metadata whose numeric identifiers have not yet been verified.
+  const renriMatch=Object.values(init.AllCardsData||{}).some(code=>/(?:^|_)22_renri(?:_|$)/i.test(String(code)))||[...(data.CharaIds||[]),...(data.OpponentCharaIds||[]),...(init.PlayersData||[]).flatMap(p=>p.CharaIds||[])].some(id=>[22,122,222].includes(Number(id)));
   if(init.AllCardsData&&typeof init.AllCardsData==="object")compactInit.AllCardsData=init.AllCardsData;
   compactInit.PlayersData=(Array.isArray(init.PlayersData)?init.PlayersData:[]).filter(p=>p&&typeof p==="object").map(p=>compactPickFields(p,["ID","CharaIds"]));
   compactInit.TokenZones=(Array.isArray(init.TokenZones)?init.TokenZones:[]).filter(z=>z&&typeof z==="object").map(z=>compactPickFields(z,["ID","PlayerId","Type","Tokens"]));
@@ -338,7 +341,7 @@ export function compactReplyData(data){
     if(!record||typeof record!=="object")throw new Error("リプレイ記録 "+index+" が不正です。");
     const compact={};
     if(Object.prototype.hasOwnProperty.call(record,"Index"))compact.Index=record.Index;
-    if(record.Action&&typeof record.Action==="object")compact.Action=compactReplyAction(record.Action);
+    if(record.Action&&typeof record.Action==="object")compact.Action=renriMatch?record.Action:compactReplyAction(record.Action);
     if(record.GameState&&typeof record.GameState==="object")compact.GameState=compactReplyGameState(record.GameState);
     return compact;
   });
