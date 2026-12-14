@@ -1,3 +1,5 @@
+import {seasonalCardAssetUrl} from "./season-card-assets.js?v=20261214-utsuro-01";
+
 function uniqueNonEmpty(values){
   return [...new Set((values||[]).filter(value=>typeof value==="string"&&value.trim()))];
 }
@@ -48,12 +50,14 @@ export function assetImageCandidates(assetPath, season, config){
       currentFolder,
       ...Object.values(foldersBySeason)
     ]);
-    return folders.flatMap(folder=>variants.map(variant=>{
+    const urls=folders.flatMap(folder=>variants.map(variant=>{
       const url=`${baseUrl}/${folder}/${variant}`;
       return folder===currentFolder && config?.assetVersion
         ? `${url}?v=${encodeURIComponent(config.assetVersion)}`
         : url;
     }));
+    const updated=seasonalCardAssetUrl(canonical,requestedSeason,config);
+    return updated?[updated,...urls]:urls;
   }
 
   if(path.startsWith("images/")){

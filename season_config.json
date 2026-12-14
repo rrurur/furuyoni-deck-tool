@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "assetVersion": "20261202-history-range-01",
+  "assetVersion": "20261214-utsuro-1-2-01",
   "currentSeason": "1-2",
   "legacySeason": "10-2",
   "pastSeasons": [
@@ -77,5 +77,29 @@
     "text": "ふるよに再演コモンズ/BakaFire,TOKIAME",
     "role": "ふるよにコモンズ作成",
     "url": "https://furuyoni.sekiseiro.com/re/add-contents/commons/"
+  },
+  "cardAssetOverlays": {
+    "1-2": {
+      "folder": "s1-2-20261212",
+      "paths": [
+        "images/na_13_utsuro_a1_n_2.png",
+        "images/na_13_utsuro_a1_s_1.png",
+        "images/na_13_utsuro_a1_s_1_ex1.png",
+        "images/na_13_utsuro_a1_s_1_ex2.png",
+        "images/na_13_utsuro_a1_s_1_ex3.png",
+        "images/na_13_utsuro_a1_s_1_ex4.png",
+        "images/na_13_utsuro_o_n_1.png",
+        "images/na_13_utsuro_o_n_2.png",
+        "images/na_13_utsuro_o_n_3.png",
+        "images/na_13_utsuro_o_n_4.png",
+        "images/na_13_utsuro_o_n_5.png",
+        "images/na_13_utsuro_o_n_6.png",
+        "images/na_13_utsuro_o_n_7.png",
+        "images/na_13_utsuro_o_s_1.png",
+        "images/na_13_utsuro_o_s_2.png",
+        "images/na_13_utsuro_o_s_3.png",
+        "images/na_13_utsuro_o_s_4.png"
+      ]
+    }
   }
 }

@@ -52,7 +52,8 @@ import {
 import {
   applyAssetImageFallback,
   loadAssetImageFallback
-} from "./asset-image-resolver.js?v=20261201-shared-card-03";
+} from "./asset-image-resolver.js?v=20261214-utsuro-01";
+import {seasonalCardAssetUrl} from "./season-card-assets.js?v=20261214-utsuro-01";
 import { inferImportedMatchType } from "./selection-mode.js";
 
 /* （未使用でもOK：将来の保存先用） */
@@ -159,6 +160,7 @@ function normalizeSeasonConfig(raw){
     assetBaseUrl: text("assetBaseUrl", DEFAULT_SEASON_CONFIG.assetBaseUrl).replace(/\/+$/, ""),
     currentAssetFolder: text("currentAssetFolder", DEFAULT_SEASON_CONFIG.currentAssetFolder),
     assetFoldersBySeason: object("assetFoldersBySeason", DEFAULT_SEASON_CONFIG.assetFoldersBySeason),
+    cardAssetOverlays: object("cardAssetOverlays", {}),
     replayTarotNames: list("replayTarotNames", DEFAULT_SEASON_CONFIG.replayTarotNames),
     matchTypes: list("matchTypes", DEFAULT_SEASON_CONFIG.matchTypes),
     matchTypeLabels: object("matchTypeLabels", DEFAULT_SEASON_CONFIG.matchTypeLabels),
@@ -196,6 +198,7 @@ const ASSET_IMAGE_CONFIG = {
   legacySeason: LEGACY_SEASON,
   currentAssetFolder: CURRENT_ASSET_FOLDER,
   assetFoldersBySeason: ASSET_FOLDERS_BY_SEASON,
+  cardAssetOverlays: SEASON_CONFIG.cardAssetOverlays,
   assetVersion: ASSET_VERSION,
   imageFoldersBySeason: IMAGE_FOLDERS_BY_SEASON,
   legacyImageFolder: LEGACY_IMAGE_FOLDER
@@ -344,6 +347,7 @@ function triathlonCatalog(format){return format?.season==="10-2"?triathlonLegacy
 function triathlonPoolFor(format){return triathlonPool(triathlonCatalog(format),REPLAY_TAROT_NAMES,LEGACY_TAROT_NAMES,format).sort(compareTarots);}
 function editorSeason(){return formSeason;}
 function replayImportSeason(data,preferredSeason){
+  if(["1-1","再演1-1","再演"].includes(preferredSeason))return preferredSeason;
   const codes=Object.values(data?.InitData?.AllCardsData||{});
   return codes.some(code=>/^re[_-]/i.test(String(code)))?CURRENT_SEASON:preferredSeason;
 }
@@ -560,6 +564,8 @@ function resolveAssetPath(assetPath, season=CURRENT_SEASON){
   if (!p) return "";
   if (/^https?:\/\//.test(p)) return p;
   if (ASSET_BASE_URL && /^(images|tarots)\//.test(p)) {
+    const updated=seasonalCardAssetUrl(p,normalizeSeason(season),ASSET_IMAGE_CONFIG);
+    if(updated)return updated;
     const url = `${ASSET_BASE_URL}/${assetFolderForSeason(season)}/${p}`;
     if (normalizeSeason(season) === CURRENT_SEASON && ASSET_VERSION) {
       return `${url}?v=${encodeURIComponent(ASSET_VERSION)}`;
@@ -734,7 +740,7 @@ async function openSelectedReplayPreview(){
   };
 
   window.addEventListener("message",onReady);
-  popup=window.open(`${TIMELINE_REPLAY_BASE}?source=deck-tool`,"リプレイ");
+  popup=window.open(`${TIMELINE_REPLAY_BASE}?source=deck-tool&season=${encodeURIComponent(editorSeason())}`,"リプレイ");
   if(!popup){
     cleanup();
     return;

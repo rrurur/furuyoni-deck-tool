@@ -8,6 +8,10 @@ on:
       - "tools/replay-outside-compact-regression.mjs"
       - "asset-image-resolver.js"
       - "script.js"
+      - "season-card-assets.js"
+      - "season_config.json"
+      - "asset-image-resolver.js"
+      - "tools/season12-utsuro-regression.mjs"
       - "tools/replay-memo-resave-regression.mjs"
       - "triathlon.js"
       - "tools/random-remaining-regression.mjs"
@@ -33,6 +37,8 @@ jobs:
           node --experimental-default-type=module --check script.js
           node --experimental-default-type=module --check triathlon.js
           node --experimental-default-type=module --check selection-prefs.js
+      - name: Season 1-2 Utsuro asset overlay regression
+        run: node --experimental-default-type=module tools/season12-utsuro-regression.mjs
       - name: Shared card image regression
         run: node --experimental-default-type=module tools/replay_import_shared_card_regression.mjs
 

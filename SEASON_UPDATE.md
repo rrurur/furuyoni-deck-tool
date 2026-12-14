@@ -248,3 +248,9 @@ npx --yes firebase-tools deploy --only hosting --project furuyoni-diary-1918f
 ふるよに再演コモンズ/BakaFire,TOKIAME（ふるよにコモンズ作成）
 https://furuyoni.sekiseiro.com/re/add-contents/commons/
 ```
+
+## 2026-12-14 再演1-2のカードのみ更新
+
+- 12月12日付の公式ウツロ17枚は `public/assets/s1-2-20261212/images/` の専用領域へ配置。両ツールの `season_config.json` の `cardAssetOverlays["1-2"]` で対象カードだけを切り替える。
+- 1-1（再演）/10-2 が参照する既存素材を上書きしない。この更新に従来の `-SkipArchive` 一括素材置換や修復BATを使用しない。既存のパス・カードID・タロットはそのまま。
+- 画像の原本ハッシュを検証し、過去シーズンの参照URLが変化しないことを検証する。

@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {seasonalCardAssetUrl} from '../season-card-assets.js';
+import {assetImageCandidates,applyAssetImageFallback,loadAssetImageFallback} from '../asset-image-resolver.js';
+const config=JSON.parse(fs.readFileSync(new URL('../season_config.json',import.meta.url)));
+const characters=JSON.parse(fs.readFileSync(new URL('../characters_tarot.json',import.meta.url)));
+const paths=config.cardAssetOverlays['1-2'].paths;
+assert.equal(paths.length,17);
+const baseline={...config,cardAssetOverlays:{}};
+for(const path of paths){
+ const updated=config.assetBaseUrl+'/s1-2-20261212/'+path;
+ assert.equal(assetImageCandidates(path,'1-2',config)[0],updated);
+ const img={};applyAssetImageFallback(img,path,'1-2',config);assert.equal(img.src,updated);
+ assert.equal((await loadAssetImageFallback(path,'1-2',config,async src=>({src}))).src,updated);
+ for(const old of ['1-1','再演1-1','再演','10-2','10-1']){
+  assert.equal(seasonalCardAssetUrl(path,old,config),'');
+  assert.deepEqual(assetImageCandidates(path,old,config),assetImageCandidates(path,old,baseline));
+ }
+}
+for(const tarot of characters){
+ for(const path of [tarot.img,...tarot.cards]){
+  for(const season of ['1-1','再演','10-2'])
+   assert.deepEqual(assetImageCandidates(path,season,config),assetImageCandidates(path,season,baseline));
+  const updated=seasonalCardAssetUrl(path,'1-2',config);
+  if(updated)assert.equal(assetImageCandidates(path,'1-2',config)[0],updated);
+  else assert.deepEqual(assetImageCandidates(path,'1-2',config),assetImageCandidates(path,'1-2',baseline));
+ }
+}
+console.log('deck editor, history, export: all 17 current cards, historical seasons unchanged');
