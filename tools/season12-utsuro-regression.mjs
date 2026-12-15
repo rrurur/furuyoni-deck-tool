@@ -5,10 +5,12 @@ import {assetImageCandidates,applyAssetImageFallback,loadAssetImageFallback} fro
 const config=JSON.parse(fs.readFileSync(new URL('../season_config.json',import.meta.url)));
 const characters=JSON.parse(fs.readFileSync(new URL('../characters_tarot.json',import.meta.url)));
 const paths=config.cardAssetOverlays['1-2'].paths;
-assert.equal(paths.length,17);
+assert.equal(paths.length,24);
+assert.equal(Object.keys(config.cardAssetOverlays['1-2'].foldersByPath).length,7);
+assert.equal(paths.filter(p=>!config.cardAssetOverlays['1-2'].foldersByPath[p]).length,17);
 const baseline={...config,cardAssetOverlays:{}};
 for(const path of paths){
- const updated=config.assetBaseUrl+'/s1-2-20261212/'+path;
+ const updated=config.assetBaseUrl+'/'+(config.cardAssetOverlays['1-2'].foldersByPath[path]||'s1-2-20261212')+'/'+path;
  assert.equal(assetImageCandidates(path,'1-2',config)[0],updated);
  const img={};applyAssetImageFallback(img,path,'1-2',config);assert.equal(img.src,updated);
  assert.equal((await loadAssetImageFallback(path,'1-2',config,async src=>({src}))).src,updated);
@@ -26,4 +28,16 @@ for(const tarot of characters){
   else assert.deepEqual(assetImageCandidates(path,'1-2',config),assetImageCandidates(path,'1-2',baseline));
  }
 }
-console.log('deck editor, history, export: all 17 current cards, historical seasons unchanged');
+console.log('deck editor, history, export: all 24 current cards (17 preserved + 7 updates), historical seasons unchanged');
+
+for(const [alias,canonical] of Object.entries(config.cardAssetOverlays['1-2'].aliases)){
+ const updated=seasonalCardAssetUrl(canonical,'1-2',config);
+ assert.ok(updated.includes('/s1-2-20261214/'));
+ for(const path of [alias,alias.replace(/\.png$/,'_s1_2.png'),alias.replace('na_','re_')]){
+  assert.equal(seasonalCardAssetUrl(path,'1-2',config),updated);
+  assert.equal(seasonalCardAssetUrl(path,'再演1-2',config),updated);
+  for(const season of ['1-1','再演1-1','再演','10-2','10-1',''])assert.equal(seasonalCardAssetUrl(path,season,config),'');
+  assert.equal(assetImageCandidates(path,'1-2',config)[0],updated);
+  for(const season of ['1-1','再演','10-2'])assert.deepEqual(assetImageCandidates(path,season,config),assetImageCandidates(path,season,baseline));
+ }
+}

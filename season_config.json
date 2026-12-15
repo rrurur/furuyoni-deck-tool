@@ -98,8 +98,29 @@
         "images/na_13_utsuro_o_s_1.png",
         "images/na_13_utsuro_o_s_2.png",
         "images/na_13_utsuro_o_s_3.png",
-        "images/na_13_utsuro_o_s_4.png"
-      ]
+        "images/na_13_utsuro_o_s_4.png",
+        "images/na_01_yurina_a2_n_2.png",
+        "images/na_03_himika_o_n_3.png",
+        "images/na_05_oboro_o_n_7.png",
+        "images/na_06_yukihi_a1_n_4.png",
+        "images/na_08_hagane_o_n_3.png",
+        "images/na_08_hagane_o_n_6.png",
+        "images/na_09_chikage_o_s_2.png"
+      ],
+      "foldersByPath": {
+        "images/na_01_yurina_a2_n_2.png": "s1-2-20261214",
+        "images/na_03_himika_o_n_3.png": "s1-2-20261214",
+        "images/na_05_oboro_o_n_7.png": "s1-2-20261214",
+        "images/na_06_yukihi_a1_n_4.png": "s1-2-20261214",
+        "images/na_08_hagane_o_n_3.png": "s1-2-20261214",
+        "images/na_08_hagane_o_n_6.png": "s1-2-20261214",
+        "images/na_09_chikage_o_s_2.png": "s1-2-20261214"
+      },
+      "aliases": {
+        "images/na_01_yurina_a2_n_3.png": "images/na_01_yurina_a2_n_2.png",
+        "images/na_06_yukihi_a1_n_04.png": "images/na_06_yukihi_a1_n_4.png"
+      }
     }
-  }
+  },
+  "scriptVersion": "20261215-season12-02"
 }
