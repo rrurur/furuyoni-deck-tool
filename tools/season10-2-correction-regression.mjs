@@ -7,6 +7,7 @@ const folder='s10-2-20261220-corrected';
 const config=JSON.parse(fs.readFileSync(CONFIG_PATH));
 const manifest=JSON.parse(fs.readFileSync(new URL('./season10-2-correction-hashes.json',import.meta.url)));
 const keys=Object.keys(manifest).map(n=>'images/'+n);
+assert.equal(keys.length,19);
 const oldOnly=keys.filter(p=>p!=='images/na_03_himika_o_n_6.png');
 const baseline=structuredClone(config);
 delete baseline.cardAssetOverlays['10-2'];
@@ -28,7 +29,7 @@ const check=(path,season)=>{
   else if(season===''&&oldOnly.includes(canonical))assert.equal(assetImageCandidates(path,season,config)[0],config.assetBaseUrl+'/'+folder+'/'+canonical);
   else assert.deepEqual(assetImageCandidates(path,season,config),assetImageCandidates(path,season,baseline));
 };
-for(const path of [...keys,...keys.map(p=>p.replace('.png','_s10_2.png')),...keys.map(p=>p.replace('na_','re_')),
+for(const path of [...keys,...Object.values(manifest).map(x=>'images/'+x.source.split('/').at(-1)),...keys.map(p=>p.replace('.png','_s10_2.png')),...keys.map(p=>p.replace('na_','re_')),
     'images/na_26_o3_f_1.png','images/re_26_o3_f_1.png','images/na_20_kanawe_o_n_2_s7_2.png','images/na_18_mizuki_o_s_3_s7_2.png','images/na_21_kamuwi_o_s_1_s7_2.png','images/na_22_renri_o_n_6_s8_2.png','images/na_23_akina_o_n_2_s9_5.png','images/na_16_yatsuha_a1_s_4_s7_2.png','images/na_20_kanawe_o_s_1_s6_2.png','images/na_23_akina_o_n_7_s8_2.png','images/na_23_akina_o_s_4_s8_2.png',
     'images/na_26_innealra_o3_f_1_az.png','images/na_13_utsuro_o_n_1.png','images/na_08_hagane_o_n_6.png','images/na_01_yurina_o_n_1.png','tarots/tarot_20.png']){
  for(const season of ['10-2','1-1','再演1-1','再演','1-2','再演1-2','10-1','10-0',''])check(path,season);

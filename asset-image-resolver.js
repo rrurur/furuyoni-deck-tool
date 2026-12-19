@@ -1,4 +1,4 @@
-import {seasonalCardAssetUrl} from "./season-card-assets.js?v=20261220-season10-2-correction-01";
+import {seasonalCardAssetUrl} from "./season-card-assets.js?v=20261220-season10-2-correction-02";
 
 function uniqueNonEmpty(values){
   return [...new Set((values||[]).filter(value=>typeof value==="string"&&value.trim()))];

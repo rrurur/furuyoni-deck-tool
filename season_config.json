@@ -120,7 +120,10 @@
         "images/na_26_innealra_o3_f_1.png",
         "images/na_26_innealra_o3_n_6.png",
         "images/na_26_innealra_o3_s_3.png",
-        "images/na_26_innealra_o_n_1.png"
+        "images/na_26_innealra_o_n_1.png",
+        "images/na_14_honoka_a1_s_1_ex3.png",
+        "images/na_14_honoka_o_n_1_ex2.png",
+        "images/na_14_honoka_o_s_1_ex1.png"
       ],
       "foldersByPath": {
         "images/na_01_yurina_a2_n_2.png": "s1-2-20261214",
@@ -144,7 +147,10 @@
         "images/na_26_innealra_o3_f_1.png": "s10-2-20261220-corrected",
         "images/na_26_innealra_o3_n_6.png": "s10-2-20261220-corrected",
         "images/na_26_innealra_o3_s_3.png": "s10-2-20261220-corrected",
-        "images/na_26_innealra_o_n_1.png": "s10-2-20261220-corrected"
+        "images/na_26_innealra_o_n_1.png": "s10-2-20261220-corrected",
+        "images/na_14_honoka_a1_s_1_ex3.png": "s10-2-20261220-corrected",
+        "images/na_14_honoka_o_n_1_ex2.png": "s10-2-20261220-corrected",
+        "images/na_14_honoka_o_s_1_ex1.png": "s10-2-20261220-corrected"
       },
       "aliases": {
         "images/na_01_yurina_a2_n_3.png": "images/na_01_yurina_a2_n_2.png",
@@ -170,7 +176,10 @@
         "images/na_26_innealra_o3_f_1.png",
         "images/na_26_innealra_o3_n_6.png",
         "images/na_26_innealra_o3_s_3.png",
-        "images/na_26_innealra_o_n_1.png"
+        "images/na_26_innealra_o_n_1.png",
+        "images/na_14_honoka_a1_s_1_ex3.png",
+        "images/na_14_honoka_o_n_1_ex2.png",
+        "images/na_14_honoka_o_s_1_ex1.png"
       ],
       "aliases": {
         "images/na_26_o3_f_1.png": "images/na_26_innealra_o3_f_1.png"
@@ -193,12 +202,15 @@
         "images/na_26_innealra_o3_f_1.png",
         "images/na_26_innealra_o3_n_6.png",
         "images/na_26_innealra_o3_s_3.png",
-        "images/na_26_innealra_o_n_1.png"
+        "images/na_26_innealra_o_n_1.png",
+        "images/na_14_honoka_a1_s_1_ex3.png",
+        "images/na_14_honoka_o_n_1_ex2.png",
+        "images/na_14_honoka_o_s_1_ex1.png"
       ],
       "aliases": {
         "images/na_26_o3_f_1.png": "images/na_26_innealra_o3_f_1.png"
       }
     }
   },
-  "scriptVersion": "20261220-season10-2-correction-01"
+  "scriptVersion": "20261220-season10-2-correction-02"
 }

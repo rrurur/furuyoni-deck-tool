@@ -52,8 +52,8 @@ import {
 import {
   applyAssetImageFallback,
   loadAssetImageFallback
-} from "./asset-image-resolver.js?v=20261220-season10-2-correction-01";
-import {seasonalCardAssetUrl} from "./season-card-assets.js?v=20261220-season10-2-correction-01";
+} from "./asset-image-resolver.js?v=20261220-season10-2-correction-02";
+import {seasonalCardAssetUrl} from "./season-card-assets.js?v=20261220-season10-2-correction-02";
 import { inferImportedMatchType } from "./selection-mode.js";
 
 /* （未使用でもOK：将来の保存先用） */
