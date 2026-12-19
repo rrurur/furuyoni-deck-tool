@@ -105,7 +105,22 @@
         "images/na_06_yukihi_a1_n_4.png",
         "images/na_08_hagane_o_n_3.png",
         "images/na_08_hagane_o_n_6.png",
-        "images/na_09_chikage_o_s_2.png"
+        "images/na_09_chikage_o_s_2.png",
+        "images/na_16_yatsuha_a1_s_4.png",
+        "images/na_17_hatsumi_o_s_1.png",
+        "images/na_18_mizuki_o_s_3.png",
+        "images/na_20_kanawe_o_n_2.png",
+        "images/na_20_kanawe_o_s_1.png",
+        "images/na_21_kamuwi_o_s_1.png",
+        "images/na_22_renri_o_n_6.png",
+        "images/na_23_akina_o_n_2.png",
+        "images/na_23_akina_o_n_7.png",
+        "images/na_23_akina_o_s_4.png",
+        "images/na_26_innealra_o2_s_3.png",
+        "images/na_26_innealra_o3_f_1.png",
+        "images/na_26_innealra_o3_n_6.png",
+        "images/na_26_innealra_o3_s_3.png",
+        "images/na_26_innealra_o_n_1.png"
       ],
       "foldersByPath": {
         "images/na_01_yurina_a2_n_2.png": "s1-2-20261214",
@@ -114,13 +129,76 @@
         "images/na_06_yukihi_a1_n_4.png": "s1-2-20261214",
         "images/na_08_hagane_o_n_3.png": "s1-2-20261214",
         "images/na_08_hagane_o_n_6.png": "s1-2-20261214",
-        "images/na_09_chikage_o_s_2.png": "s1-2-20261214"
+        "images/na_09_chikage_o_s_2.png": "s1-2-20261214",
+        "images/na_16_yatsuha_a1_s_4.png": "s10-2-20261220-corrected",
+        "images/na_17_hatsumi_o_s_1.png": "s10-2-20261220-corrected",
+        "images/na_18_mizuki_o_s_3.png": "s10-2-20261220-corrected",
+        "images/na_20_kanawe_o_n_2.png": "s10-2-20261220-corrected",
+        "images/na_20_kanawe_o_s_1.png": "s10-2-20261220-corrected",
+        "images/na_21_kamuwi_o_s_1.png": "s10-2-20261220-corrected",
+        "images/na_22_renri_o_n_6.png": "s10-2-20261220-corrected",
+        "images/na_23_akina_o_n_2.png": "s10-2-20261220-corrected",
+        "images/na_23_akina_o_n_7.png": "s10-2-20261220-corrected",
+        "images/na_23_akina_o_s_4.png": "s10-2-20261220-corrected",
+        "images/na_26_innealra_o2_s_3.png": "s10-2-20261220-corrected",
+        "images/na_26_innealra_o3_f_1.png": "s10-2-20261220-corrected",
+        "images/na_26_innealra_o3_n_6.png": "s10-2-20261220-corrected",
+        "images/na_26_innealra_o3_s_3.png": "s10-2-20261220-corrected",
+        "images/na_26_innealra_o_n_1.png": "s10-2-20261220-corrected"
       },
       "aliases": {
         "images/na_01_yurina_a2_n_3.png": "images/na_01_yurina_a2_n_2.png",
-        "images/na_06_yukihi_a1_n_04.png": "images/na_06_yukihi_a1_n_4.png"
+        "images/na_06_yukihi_a1_n_04.png": "images/na_06_yukihi_a1_n_4.png",
+        "images/na_26_o3_f_1.png": "images/na_26_innealra_o3_f_1.png"
+      }
+    },
+    "10-2": {
+      "folder": "s10-2-20261220-corrected",
+      "paths": [
+        "images/na_03_himika_o_n_6.png",
+        "images/na_16_yatsuha_a1_s_4.png",
+        "images/na_17_hatsumi_o_s_1.png",
+        "images/na_18_mizuki_o_s_3.png",
+        "images/na_20_kanawe_o_n_2.png",
+        "images/na_20_kanawe_o_s_1.png",
+        "images/na_21_kamuwi_o_s_1.png",
+        "images/na_22_renri_o_n_6.png",
+        "images/na_23_akina_o_n_2.png",
+        "images/na_23_akina_o_n_7.png",
+        "images/na_23_akina_o_s_4.png",
+        "images/na_26_innealra_o2_s_3.png",
+        "images/na_26_innealra_o3_f_1.png",
+        "images/na_26_innealra_o3_n_6.png",
+        "images/na_26_innealra_o3_s_3.png",
+        "images/na_26_innealra_o_n_1.png"
+      ],
+      "aliases": {
+        "images/na_26_o3_f_1.png": "images/na_26_innealra_o3_f_1.png"
+      }
+    },
+    "1-1": {
+      "folder": "s10-2-20261220-corrected",
+      "paths": [
+        "images/na_16_yatsuha_a1_s_4.png",
+        "images/na_17_hatsumi_o_s_1.png",
+        "images/na_18_mizuki_o_s_3.png",
+        "images/na_20_kanawe_o_n_2.png",
+        "images/na_20_kanawe_o_s_1.png",
+        "images/na_21_kamuwi_o_s_1.png",
+        "images/na_22_renri_o_n_6.png",
+        "images/na_23_akina_o_n_2.png",
+        "images/na_23_akina_o_n_7.png",
+        "images/na_23_akina_o_s_4.png",
+        "images/na_26_innealra_o2_s_3.png",
+        "images/na_26_innealra_o3_f_1.png",
+        "images/na_26_innealra_o3_n_6.png",
+        "images/na_26_innealra_o3_s_3.png",
+        "images/na_26_innealra_o_n_1.png"
+      ],
+      "aliases": {
+        "images/na_26_o3_f_1.png": "images/na_26_innealra_o3_f_1.png"
       }
     }
   },
-  "scriptVersion": "20261215-season12-02"
+  "scriptVersion": "20261220-season10-2-correction-01"
 }

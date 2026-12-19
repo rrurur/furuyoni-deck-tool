@@ -1,0 +1,66 @@
+{
+  "na_03_himika_o_n_6.png": {
+    "sha256": "0bfc94d44c0a3db62fd7979c919fa8e1fe23077f4ab4b078412067f6ed9fc9db",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_03_himika_o_n_6_s10_2.png"
+  },
+  "na_16_yatsuha_a1_s_4.png": {
+    "sha256": "44021a2b2b712ad50594c94acaec3a131920188d958e1c26e3d6eacf6278bc25",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_16_yatsuha_a1_s_4_s8.png"
+  },
+  "na_17_hatsumi_o_s_1.png": {
+    "sha256": "3f1dbc68603185b23782f012815e7757386ead88312516b10432763e6a882dc7",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_17_hatsumi_o_s_1_s10_2.png"
+  },
+  "na_18_mizuki_o_s_3.png": {
+    "sha256": "8d2b56f05d1675e7607262a46f010278179fedb092374f3dacb3f2477d8f11af",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_18_mizuki_o_s_3_s10_2.png"
+  },
+  "na_20_kanawe_o_n_2.png": {
+    "sha256": "7b58717489e9683c6e570a47850fa46b94e99e2751a8f00ae7778fdb64d0f20c",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_20_kanawe_o_n_2_s10_2.png"
+  },
+  "na_20_kanawe_o_s_1.png": {
+    "sha256": "98f7240e8aee3500874e7ac789f0385bb848adcd9a2954a20411b5976077355e",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_20_kanawe_o_s_1_s8_2.png"
+  },
+  "na_21_kamuwi_o_s_1.png": {
+    "sha256": "dd6a4dcabf91fb5802e8a2ce61d74b73e5c645c88deafb1ec10d2259188af1f0",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_21_kamuwi_o_s_1_s10_2.png"
+  },
+  "na_22_renri_o_n_6.png": {
+    "sha256": "e41c5d989bd315915d62c666d5b43a56b421f159fd3deb1fa93ccf72d2f8e327",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_22_renri_o_n_6_s10_2.png"
+  },
+  "na_23_akina_o_n_2.png": {
+    "sha256": "6125077ec163098838deb5905e1fd21b038594710364de788247daaec6cc9e41",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_23_akina_o_n_2_s10_2.png"
+  },
+  "na_23_akina_o_n_7.png": {
+    "sha256": "40f5e708cbaae4eaf6bead7492c926e34414ef334260e74c37dee686073f6f16",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_23_akina_o_n_7_s9.png"
+  },
+  "na_23_akina_o_s_4.png": {
+    "sha256": "bd9fb94a9655b8a15e6952e399808f89ddadbeb203830c49c25d6d141a4a0eb0",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_23_akina_o_s_4_s9.png"
+  },
+  "na_26_innealra_o2_s_3.png": {
+    "sha256": "a70225655c3a3feb2b58ab6e14c4b5fa0f22b0fa49f638239e4eb40fd77c2be7",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_26_innealra_o2_s_3_s10_2.png"
+  },
+  "na_26_innealra_o3_f_1.png": {
+    "sha256": "13fa143150017e6b6b34e1a3755ba41b3d254138262c35930db2f7542188f107",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_26_innealra_o3_f_1_s10_2.png"
+  },
+  "na_26_innealra_o3_n_6.png": {
+    "sha256": "5ec9a1b12eaab9010d4dcc17b76e054c3e0622d5e12b1dd0f12ee61ec84da583",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_26_innealra_o3_n_6_s10_2.png"
+  },
+  "na_26_innealra_o3_s_3.png": {
+    "sha256": "a6c5471dd0aa3231cd02af5b0584dfa470a267de1161ac4493247396d51d3ef2",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_26_innealra_o3_s_3_s10_2.png"
+  },
+  "na_26_innealra_o_n_1.png": {
+    "sha256": "da898ffd27bc676776822125837713a7398abebbdeded6d55024623cd060a9e5",
+    "source": "furuyoni_commons_re/old_series/furuyoni_na/cards/na_26_innealra_o_n_1_s10_2.png"
+  }
+}

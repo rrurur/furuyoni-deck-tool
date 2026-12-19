@@ -12,6 +12,8 @@ on:
       - "season_config.json"
       - "asset-image-resolver.js"
       - "tools/season12-utsuro-regression.mjs"
+      - "tools/season10-2-correction-regression.mjs"
+      - "tools/season10-2-correction-hashes.json"
       - "tools/replay-memo-resave-regression.mjs"
       - "triathlon.js"
       - "tools/random-remaining-regression.mjs"
@@ -39,6 +41,8 @@ jobs:
           node --experimental-default-type=module --check selection-prefs.js
       - name: Season 1-2 Utsuro asset overlay regression
         run: node --experimental-default-type=module tools/season12-utsuro-regression.mjs
+      - name: Official 10-2 correction regression
+        run: node --experimental-default-type=module tools/season10-2-correction-regression.mjs
       - name: Shared card image regression
         run: node --experimental-default-type=module tools/replay_import_shared_card_regression.mjs
 
